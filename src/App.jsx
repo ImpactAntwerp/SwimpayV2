@@ -1,6 +1,6 @@
 import React,{ useState, useEffect, useMemo } from 'react'
 import * as XLSX from 'xlsx'
-import { dbGet, dbSet, supabase } from './supabase.js'
+import { dbGet, dbSet, dbGetRow, dbSetIf, supabase } from './supabase.js'
 
 const LT=['kids','volwassenen','coordinator','redder','onthaalmedewerker','toezichter','hulp_coordinator_np','hulp_coordinator_p']
 const LL={kids:'Kids',volwassenen:'Volwassenen',coordinator:'Coördinator',redder:'Redder',onthaalmedewerker:'Onthaalmedewerker',toezichter:'Toezichter',hulp_coordinator_np:'Hulp Coörd. (niet bet.)',hulp_coordinator_p:'Hulp Coörd. (betalend)'}
@@ -391,7 +391,129 @@ let _canWrite=false
 let _onSaveError=null  // door App gezet: toont een melding als opslaan mislukt
 const _KEY_LABEL={sw_log:'logboek',sw_sched:'planning',sw_att:'aanwezigheden/uren',sw_ent:'prestaties',sw_inst:'lesgevers',sw_comm:'communicatie',sw_notes:'notities',sw_paid:'betalingen',sw_unlocked:'ontgrendelde sessies',sw_conf:'bevestigde sessies',sw_holidays:'vakanties'}
 const _reportSaveError=(k,e)=>{console.error('Opslaan mislukt:',k,e);if(_onSaveError)_onSaveError({what:_KEY_LABEL[k]||k,msg:e?.message||String(e)})}
-const _flushKey=k=>{const p=_pending[k];if(!p)return Promise.resolve();clearTimeout(p.timer);delete _pending[k];if(!_canWrite)return Promise.resolve();_recordSelf(k,p.data);return dbSet(k,p.data).catch(e=>_reportSaveError(k,e))}
+// ── Controle vóór bewaren ────────────────────────────────────────────────────
+// Vroeger stuurde elke bewaaractie de volledige lijst vanuit het eigen scherm: een tabblad
+// dat een nacht openstond, wiste zo bij de eerste klik het werk van een collega.
+// Nu: (1) schrijven lukt alleen als de database nog de versie heeft die wij kennen;
+// (2) is er intussen iets gewijzigd, dan halen we de nieuwste versie op en passen we
+// daarop ALLEEN onze eigen wijziging toe (verschil tussen wat we zagen en wat we ervan maakten).
+const _jeq=(a,b)=>JSON.stringify(a)===JSON.stringify(b)
+const _isObj=x=>x!==null&&typeof x==='object'&&!Array.isArray(x)
+const _listKey=lists=>{for(const f of ['id','locId','from']){if(lists.every(a=>a.every(x=>_isObj(x)&&typeof x[f]==='string'&&x[f]!=='')&&new Set(a.map(x=>x[f])).size===a.length))return f}return null}
+// base = wat wij zagen · ours = wat wij ervan maakten · theirs = wat nu in de database staat
+function merge3(base,ours,theirs){
+  if(_jeq(ours,theirs))return ours
+  if(base===undefined)base=Array.isArray(ours)?[]:_isObj(ours)?{}:undefined
+  if(_jeq(ours,base))return theirs   // wij veranderden hier niets → versie van de collega
+  if(_jeq(theirs,base))return ours   // de collega veranderde hier niets → onze versie
+  if(_isObj(ours)&&_isObj(theirs)){
+    const b=_isObj(base)?base:{},out={}
+    for(const k of Object.keys(theirs)){
+      if(k in ours)out[k]=merge3(b[k],ours[k],theirs[k])
+      else if(!(k in b))out[k]=theirs[k]                 // nieuw bij de collega
+      else if(!_jeq(theirs[k],b[k]))out[k]=theirs[k]     // wij verwijderden, de collega wijzigde → behouden
+    }
+    for(const k of Object.keys(ours)){
+      if(k in theirs)continue
+      if(!(k in b))out[k]=ours[k]                        // nieuw bij ons
+      else if(!_jeq(ours[k],b[k]))out[k]=ours[k]         // de collega verwijderde, wij wijzigden → behouden
+    }
+    return out
+  }
+  if(Array.isArray(ours)&&Array.isArray(theirs)){
+    const b=Array.isArray(base)?base:[]
+    const plain=x=>typeof x==='string'||typeof x==='number'
+    if(b.every(plain)&&ours.every(plain)&&theirs.every(plain)){ // lijst van refs = verzameling
+      const add=ours.filter(x=>!b.includes(x)),del=b.filter(x=>!ours.includes(x))
+      const out=theirs.filter(x=>!del.includes(x));add.forEach(x=>{if(!out.includes(x))out.push(x)});return out
+    }
+    const f=_listKey([b,ours,theirs])
+    if(f){
+      const bm=new Map(b.map(x=>[x[f],x])),om=new Map(ours.map(x=>[x[f],x])),tm=new Map(theirs.map(x=>[x[f],x])),out=[]
+      for(const x of ours){const id=x[f]
+        if(tm.has(id))out.push(merge3(bm.get(id),x,tm.get(id)))
+        else if(!bm.has(id))out.push(x)                  // nieuw bij ons
+        else if(!_jeq(x,bm.get(id)))out.push(x)          // de collega verwijderde, wij wijzigden → behouden
+      }
+      for(const y of theirs){const id=y[f]
+        if(om.has(id))continue
+        if(!bm.has(id))out.push(y)                       // nieuw bij de collega
+        else if(!_jeq(y,bm.get(id)))out.push(y)          // wij verwijderden, de collega wijzigde → behouden
+      }
+      return out
+    }
+  }
+  return ours // dezelfde plek door beiden gewijzigd: onze (laatste) wijziging geldt
+}
+function mergeKey(k,base,ours,theirs){
+  let out=merge3(base,ours,theirs)
+  if(k==='sw_ent'&&Array.isArray(out)&&Array.isArray(ours)){
+    // Een les die wíj in deze stap (her)bevestigden of aanpasten, krijgt exact onze prestaties.
+    // Zo kunnen twee mensen die dezelfde les bevestigen nooit dubbele prestaties veroorzaken.
+    const b=Array.isArray(base)?base:[],bm=new Map(b.map(e=>[e.id,e])),om=new Map(ours.map(e=>[e.id,e])),touched=new Set()
+    ours.forEach(e=>{if(e&&e._sessRef&&(!bm.has(e.id)||!_jeq(e,bm.get(e.id))))touched.add(e._sessRef)})
+    b.forEach(e=>{if(e&&e._sessRef&&!om.has(e.id))touched.add(e._sessRef)})
+    if(touched.size)out=[...out.filter(e=>!touched.has(e._sessRef)),...ours.filter(e=>touched.has(e._sessRef))]
+  }
+  return out
+}
+const _ver={}      // key → updated_at van de databaseversie die wij kennen (null = rij bestaat nog niet)
+const _base={}     // key → JSON-tekst van die databaseversie
+const _shown={}    // key → JSON-tekst van wat ons scherm nu toont (in databasevorm)
+const _unsaved={}  // key → vertrekpunt van de oudste wijziging die nog niet bewaard raakte (na een fout)
+const _jobs={},_chain={}
+let _applyKey=null // door App gezet: zet het scherm op een (samengevoegde of nieuwe) versie
+const _busyKey=k=>!!_pending[k]||(_jobs[k]||0)>0
+// Een versie die we zelf rechtstreeks lazen of schreven (Herbereken, Datumcontrole, logboek).
+const _setKnown=(k,value,ts)=>{_ver[k]=ts;_base[k]=value==null?null:JSON.stringify(value);if(!_busyKey(k))_shown[k]=_base[k]}
+// Schrijft alleen als de rij nog de versie `ts` heeft. Wordt de schrijfactie geweigerd terwijl de rij
+// aantoonbaar NIET veranderd is (zelfde tijdstip bij nalezen), dan schrijven we alsnog: zo kan de
+// controle zelf nooit het bewaren blokkeren. Is de rij wél veranderd → { ok:false }.
+const _sameTs=(a,b)=>a===b||(a!=null&&b!=null&&Date.parse(a)===Date.parse(b))
+async function _writeIfSame(k,value,ts){
+  const r=await dbSetIf(k,value,ts)
+  if(r.ok)return r
+  const now=await dbGetRow(k)
+  if(!_sameTs(now.ts,ts??null))return{ok:false}
+  await dbSet(k,value)
+  const after=await dbGetRow(k)
+  return{ok:true,ts:after.ts}
+}
+async function _saveJob(k,ours,baseStr){
+  const oursStr=JSON.stringify(ours)
+  if(k in _ver&&(_base[k]??null)===(baseStr??null)){ // de database staat (voor zover wij weten) nog op ons vertrekpunt
+    _recordSelf(k,ours)
+    const r=await _writeIfSame(k,ours,_ver[k])
+    if(r.ok){_ver[k]=r.ts;_base[k]=oursStr;return}
+  }
+  for(let n=0;n<5;n++){ // iemand was ons voor → nieuwste ophalen, alleen onze wijziging erop toepassen
+    const row=await dbGetRow(k)
+    const value=row.ts==null||row.value==null?ours:mergeKey(k,baseStr==null?undefined:JSON.parse(baseStr),ours,row.value)
+    const vStr=JSON.stringify(value)
+    _recordSelf(k,value)
+    const r=await _writeIfSame(k,value,row.ts)
+    if(r.ok){
+      _ver[k]=r.ts;_base[k]=vStr
+      // Scherm bijwerken met het samengevoegde resultaat — tenzij de gebruiker intussen al verder
+      // werkte: dan neemt zijn volgende bewaaractie deze versie mee.
+      if(vStr!==oursStr&&_shown[k]===oursStr){_shown[k]=vStr;if(_applyKey)_applyKey(k,value)}
+      return
+    }
+  }
+  throw new Error('de gegevens veranderden telkens opnieuw tijdens het bewaren. Probeer het nog eens.')
+}
+// Bewaaracties per onderdeel netjes na elkaar; een mislukte poging wordt bij de volgende meegenomen.
+function _enqueue(k,ours,baseStr){
+  _jobs[k]=(_jobs[k]||0)+1
+  const run=async()=>{
+    const from=k in _unsaved?_unsaved[k]:baseStr
+    try{await _saveJob(k,ours,from);delete _unsaved[k]}
+    catch(e){_unsaved[k]=from;_reportSaveError(k,e)}
+    finally{_jobs[k]--}
+  }
+  return _chain[k]=(_chain[k]||Promise.resolve()).then(run)
+}
+const _flushKey=k=>{const p=_pending[k];if(!p)return Promise.resolve();clearTimeout(p.timer);delete _pending[k];if(!_canWrite)return Promise.resolve();return _enqueue(k,p.data,p.baseStr)}
 const _flushAll=()=>{Object.keys(_pending).forEach(k=>_flushKey(k))}
 const DEBOUNCED_KEYS=['sw_att'] // alleen de "typ-intensieve" data bufferen; klikken blijven direct
 
@@ -432,6 +554,7 @@ export default function App(){
   const [unlocked,setUnlocked]=useState([])
   const [syncing,setSyncing]=useState(false)
   const [lastSync,setLastSync]=useState(null)
+  const [rtDown,setRtDown]=useState(false) // geen live verbinding: wijzigingen van collega's komen niet vanzelf binnen
   const [log,setLog]=useState([])
   const [username,setUsername]=useState('')
   const [nameInput,setNameInput]=useState('')
@@ -449,21 +572,28 @@ export default function App(){
     setSyncing(true)
     if(initial){setLoadState('loading');setLoadErr('')}
     try{
-      const[i,e,sc,a,c,n,p,u,lg,cf,hol]=await Promise.all([dbGet('sw_inst'),dbGet('sw_ent'),dbGet('sw_sched'),dbGet('sw_att'),dbGet('sw_comm'),dbGet('sw_notes'),dbGet('sw_paid'),dbGet('sw_unlocked'),dbGet('sw_log'),dbGet('sw_conf'),dbGet('sw_holidays')])
+      const KEYS=['sw_inst','sw_ent','sw_sched','sw_att','sw_comm','sw_notes','sw_paid','sw_unlocked','sw_log','sw_conf','sw_holidays']
+      const rowsR=await Promise.all(KEYS.map(k=>dbGetRow(k)))
+      const[i,e,sc,a,c,n,p,u,lg,cf,hol]=rowsR.map(r=>r.value)
       // Planning ontbreekt terwijl er wél andere gegevens zijn → verdacht (bv. rij onzichtbaar
       // door rechten). Dan NIET stilletjes de standaardplanning aanmaken.
       const freshDb=!sc&&!i&&!e
       if(!sc&&!freshDb)throw new Error('De planning ontbreekt in de database terwijl er wel andere gegevens zijn. Uit voorzorg wordt niets aangemaakt of overschreven.')
       // Pas hier is ALLES foutloos binnen → nu pas de schermgegevens vervangen.
-      if(i)setInst(migrateInst(i))
-      if(e)setEntries(e)
-      if(a&&!_pending.sw_att)setAtt(a) // niet over een getypte wijziging heen die nog moet vertrekken
-      if(c)setComm(c);if(n)setNotes(n);if(p)setPaid(p);if(u)setUnlocked(u)
-      if(lg)setLog(lg)
-      if(cf)setConf(cf)
-      if(hol)setHolidays(normHolidays(hol)) // rij bestaat nog niet → standaardlijst blijft gelden (er wordt niets aangemaakt)
+      // Per onderdeel onthouden welke databaseversie we kennen (voor de controle vóór bewaren).
+      // Een onderdeel waarvan een eigen wijziging nog onderweg is, laten we op het scherm staan:
+      // die wijziging wordt bij het bewaren samengevoegd met deze nieuwste versie.
+      const free={}
+      KEYS.forEach((k,x)=>{_ver[k]=rowsR[x].ts;_base[k]=rowsR[x].value==null?null:JSON.stringify(rowsR[x].value);free[k]=!_busyKey(k);if(free[k])_shown[k]=_base[k]})
+      if(i&&free.sw_inst)setInst(migrateInst(i))
+      if(e&&free.sw_ent)setEntries(e)
+      if(a&&free.sw_att)setAtt(a) // niet over een getypte wijziging heen die nog moet vertrekken
+      if(c&&free.sw_comm)setComm(c);if(n&&free.sw_notes)setNotes(n);if(p&&free.sw_paid)setPaid(p);if(u&&free.sw_unlocked)setUnlocked(u)
+      if(lg&&free.sw_log)setLog(lg)
+      if(cf&&free.sw_conf)setConf(cf)
+      if(hol&&free.sw_holidays)setHolidays(normHolidays(hol)) // rij bestaat nog niet → standaardlijst blijft gelden (er wordt niets aangemaakt)
       let schedWrite=null
-      if(sc){const m=migrateSchedData(sc);setSched(m);if(Array.isArray(sc))schedWrite=m}
+      if(sc){const m=migrateSchedData(sc);if(free.sw_sched||Array.isArray(sc))setSched(m);if(Array.isArray(sc))schedWrite=m}
       else{const ss=mkSchedVersions(addStableIds(SCHED));setSched(ss);schedWrite=ss} // gloednieuwe database
       _canWrite=true
       setLastSync(new Date())
@@ -485,30 +615,50 @@ export default function App(){
     try{const u=localStorage.getItem('sw_username');if(u)setUsername(u)}catch{}
     loadAll({initial:true})
     if(!supabase)return()=>{_onSaveError=null}
+    let alive=true,wasDown=false,hiddenAt=0
+    const refreshQuiet=()=>{if(alive&&_canWrite)loadAll().catch(()=>{})}
+    _applyKey=(k,v)=>{
+      if(!alive)return
+      if(k==='sw_inst')setInst(migrateInst(v))
+      else if(k==='sw_ent')setEntries(v)
+      else if(k==='sw_sched')setSched(migrateSchedData(v))
+      else if(k==='sw_att')setAtt(v)
+      else if(k==='sw_comm')setComm(v)
+      else if(k==='sw_notes')setNotes(v)
+      else if(k==='sw_paid')setPaid(v)
+      else if(k==='sw_unlocked')setUnlocked(v)
+      else if(k==='sw_log')setLog(v)
+      else if(k==='sw_conf')setConf(v)
+      else if(k==='sw_holidays')setHolidays(normHolidays(v))
+      setLastSync(new Date())
+    }
     const channel=supabase.channel('swimpay-rt').on('postgres_changes',{event:'*',schema:'public',table:'app_data'},({new:row})=>{
       if(!row||!row.id||typeof row.value!=='string')return // DELETE of onvolledige melding → negeren
       if(!_canWrite)return // eerste lading nog niet (goed) gebeurd — die haalt sowieso de nieuwste versie op
       if(_isSelfEcho(row.id,row.value))return // onze eigen schrijfactie die terugkaatst — negeren, anders springen velden terug
-      if(_pending[row.id])return // we zijn zelf aan het typen op deze key; onze write vertrekt zo en overschrijft dit toch (last-write-wins)
       let v;try{v=JSON.parse(row.value)}catch{console.error('Ongeldige realtime-data voor',row.id);return}
-      if(row.id==='sw_inst')setInst(migrateInst(v))
-      else if(row.id==='sw_ent')setEntries(v)
-      else if(row.id==='sw_sched')setSched(migrateSchedData(v))
-      else if(row.id==='sw_att')setAtt(v)
-      else if(row.id==='sw_comm')setComm(v)
-      else if(row.id==='sw_notes')setNotes(v)
-      else if(row.id==='sw_paid')setPaid(v)
-      else if(row.id==='sw_unlocked')setUnlocked(v)
-    else if(row.id==='sw_log')setLog(v)
-    else if(row.id==='sw_conf')setConf(v)
-      else if(row.id==='sw_holidays')setHolidays(normHolidays(v))
-      setLastSync(new Date())
-    }).subscribe()
-    // Gebufferde writes altijd wegschrijven vóór de pagina verdwijnt/verbergt
-    const flushOnHide=()=>{if(document.visibilityState==='hidden')_flushAll()}
-    document.addEventListener('visibilitychange',flushOnHide)
+      // Onthouden dat de database nu deze versie heeft (ook als we ze nog niet tonen).
+      if(row.updated_at)_ver[row.id]=row.updated_at
+      _base[row.id]=JSON.stringify(v)
+      if(_busyKey(row.id))return // eigen wijziging onderweg: die wordt bij het bewaren samengevoegd met deze versie
+      _shown[row.id]=_base[row.id]
+      _applyKey(row.id,v)
+    }).subscribe(status=>{
+      if(!alive)return
+      if(status==='SUBSCRIBED'){setRtDown(false);if(wasDown){wasDown=false;refreshQuiet()}} // verbinding terug → meteen de nieuwste gegevens halen
+      else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){wasDown=true;setRtDown(true)}
+    })
+    // Gebufferde writes altijd wegschrijven vóór de pagina verdwijnt/verbergt;
+    // en bij terugkeer naar een tabblad dat een tijd verborgen was: eerst verversen.
+    const onVis=()=>{
+      if(document.visibilityState==='hidden'){hiddenAt=Date.now();_flushAll()}
+      else if(hiddenAt&&Date.now()-hiddenAt>30000){hiddenAt=0;refreshQuiet()}
+    }
+    const onOnline=()=>{setRtDown(false);refreshQuiet()},onOffline=()=>setRtDown(true)
+    document.addEventListener('visibilitychange',onVis)
     window.addEventListener('beforeunload',_flushAll)
-    return()=>{supabase.removeChannel(channel);document.removeEventListener('visibilitychange',flushOnHide);window.removeEventListener('beforeunload',_flushAll);_flushAll();_onSaveError=null}
+    window.addEventListener('online',onOnline);window.addEventListener('offline',onOffline)
+    return()=>{alive=false;_applyKey=null;supabase.removeChannel(channel);document.removeEventListener('visibilitychange',onVis);window.removeEventListener('beforeunload',_flushAll);window.removeEventListener('online',onOnline);window.removeEventListener('offline',onOffline);_flushAll();_onSaveError=null}
   },[])
 
   // Lokale state wordt ALTIJD meteen bijgewerkt (geen typvertraging).
@@ -517,13 +667,13 @@ export default function App(){
   const sv=async(k,d,fn)=>{
     if(!_canWrite){alert('⚠ De gegevens zijn nog niet (correct) geladen — er kan nog niets opgeslagen worden.');return}
     fn(d)
+    // Vertrekpunt = wat het scherm toonde vóór deze wijziging; alleen het verschil daarmee is "onze wijziging".
+    const baseStr=_pending[k]?_pending[k].baseStr:(k in _shown?_shown[k]:null)
+    _shown[k]=JSON.stringify(d)
     if(DEBOUNCED_KEYS.includes(k)){
       if(_pending[k])clearTimeout(_pending[k].timer)
-      _pending[k]={data:d,timer:setTimeout(()=>_flushKey(k),600)}
-    }else{
-      _recordSelf(k,d)
-      try{await dbSet(k,d)}catch(e){_reportSaveError(k,e)}
-    }
+      _pending[k]={data:d,baseStr,timer:setTimeout(()=>_flushKey(k),600)}
+    }else await _enqueue(k,d,baseStr)
   }
 
   // Logboek: altijd eerst de actuele versie ophalen. Lukt dat niet, dan schrijven we
@@ -533,11 +683,14 @@ export default function App(){
     let user='Onbekend';try{user=localStorage.getItem('sw_username')||'Onbekend'}catch{}
     const entry={id:uid(),timestamp:new Date().toISOString(),user,action,description}
     try{
-      const current=await dbGet('sw_log')||[]
-      const newLog=[entry,...current].slice(0,2000)
-      setLog(newLog)
-      _recordSelf('sw_log',newLog)
-      await dbSet('sw_log',newLog)
+      for(let n=0;;n++){
+        const row=await dbGetRow('sw_log')
+        const newLog=[entry,...(Array.isArray(row.value)?row.value:[])].slice(0,2000)
+        _recordSelf('sw_log',newLog)
+        const r=await _writeIfSame('sw_log',newLog,row.ts) // lukt alleen als niemand intussen een regel toevoegde
+        if(r.ok){setLog(newLog);_setKnown('sw_log',newLog,r.ts);break}
+        if(n>=5)throw new Error('het logboek veranderde telkens opnieuw tijdens het bewaren')
+      }
     }catch(e){_reportSaveError('sw_log',e)}
   }
 
@@ -563,6 +716,11 @@ export default function App(){
           {username&&<span style={{padding:'4px 11px',borderRadius:999,border:'1.5px solid #ffffff',fontWeight:600}}>{username}</span>}
         </div>
       </header>
+      {rtDown&&loadState==='ok'&&<div role="status" style={{background:'#fff3e1',borderBottom:'2px solid #ffbd59',color:C.ink,padding:'8px 26px',fontSize:13,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+        <b style={{fontWeight:600}}>Geen live verbinding.</b>
+        <span>Wijzigingen van collega's verschijnen nu niet vanzelf. Bewaren blijft veilig: de app haalt eerst de nieuwste versie op.</span>
+        <button onClick={()=>loadAll().catch(()=>{})} style={{...S.btnS,marginLeft:'auto',padding:'5px 12px',fontSize:12.5}}>Nu verversen</button>
+      </div>}
       {saveErr&&loadState==='ok'&&<div role="alert" style={{background:'#fef2f2',borderBottom:'2px solid #dc2626',color:'#991b1b',padding:'10px 26px',fontSize:13,display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
         <b>⚠ Opslaan mislukt ({saveErr.what}) — je laatste wijziging hieraan staat mogelijk NIET in de database.</b>
         <span style={{fontSize:12,opacity:0.85}}>{saveErr.msg}</span>
@@ -1290,7 +1448,8 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
     if(busy)return
     setBusy(true)
     try{
-      const[fe,fs]=await Promise.all([dbGet('sw_ent'),dbGet('sw_sched')])
+      const[feR,fs]=await Promise.all([dbGetRow('sw_ent'),dbGet('sw_sched')])
+      const fe=feR.value
       const cEnt=fe||entries||[]
       const sv2=migrateSchedData(fs||sched)
       const ms2=`${yr}-${String(mo+1).padStart(2,'0')}`
@@ -1336,7 +1495,9 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
       const delIds=new Set(ghosts.map(g=>g.e.id))
       const finalEnt=cEnt.filter(e=>!delIds.has(e.id))
       _recordSelf('sw_ent',finalEnt)
-      await dbSet('sw_ent',finalEnt)
+      const wr=await _writeIfSame('sw_ent',finalEnt,feR.ts)
+      if(!wr.ok)throw new Error('intussen heeft iemand anders prestaties gewijzigd. Er is niets overschreven: start de controle opnieuw.')
+      _setKnown('sw_ent',finalEnt,wr.ts)
       onApplied({entries:finalEnt}) // scherm meteen bijwerken, ook als verversen straks mislukt
       onLog('datumcontrole',`Datumcontrole ${MNL[mo]} ${yr}: ${ghosts.length} spookprestatie(s) verwijderd (${euro(tot)}): ${ghosts.map(g=>`${nmOf(g.e.instId)} ${g.e.date} ${g.e.hours}u`).join('; ')}`)
       await safeRefresh()
@@ -1361,7 +1522,8 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
     let wrote=false
     try{
       // Verse data ophalen zodat we niet op mogelijk verouderde lokale state rekenen
-      const[fi,fe,fs,fa,fc]=await Promise.all([dbGet('sw_inst'),dbGet('sw_ent'),dbGet('sw_sched'),dbGet('sw_att'),dbGet('sw_conf')])
+      const[fi,feR,fs,fa,fcR]=await Promise.all([dbGet('sw_inst'),dbGetRow('sw_ent'),dbGet('sw_sched'),dbGet('sw_att'),dbGetRow('sw_conf')])
+      const fe=feR.value,fc=fcR.value
       const cInst=fi?migrateInst(fi):inst
       const cEnt=fe||entries||[]
       const cSchedV=migrateSchedData(fs||sched) // versieplanning; oud arrayformaat wordt automatisch gemigreerd
@@ -1475,10 +1637,15 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
 
       _recordSelf('sw_ent',finalEnt)
       _recordSelf('sw_conf',finalConf)
-      await dbSet('sw_ent',finalEnt)
+      // Schrijven lukt alleen als de database nog exact is wat we daarnet lazen (ook na lang wachten in het venster).
+      const w1=await _writeIfSame('sw_ent',finalEnt,feR.ts)
+      if(!w1.ok)throw new Error('intussen heeft iemand anders prestaties gewijzigd. Er is niets overschreven: start Herbereken opnieuw.')
+      _setKnown('sw_ent',finalEnt,w1.ts)
       wrote=true
       onApplied({entries:finalEnt})
-      await dbSet('sw_conf',finalConf)
+      const w2=await _writeIfSame('sw_conf',finalConf,fcR.ts)
+      if(!w2.ok)throw new Error('intussen heeft iemand anders een les bevestigd of afgelast. De prestaties zijn bijgewerkt, de lijst van afgelaste lessen niet: start Herbereken opnieuw.')
+      _setKnown('sw_conf',finalConf,w2.ts)
       onApplied({conf:finalConf}) // scherm meteen bijwerken, ook als verversen straks mislukt
       onLog('herberekening',`Herberekening ${MNL[mo]} ${yr}: ${changedRefs.length} sessie(s) bijgewerkt${diffs.length?` — totalen gewijzigd voor: ${diffs.map(d=>d.name).join(', ')}`:''}${warnings.length?` (${warnings.length} waarschuwing(en))`:''}`)
       await safeRefresh()

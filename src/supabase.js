@@ -76,3 +76,59 @@ export async function dbSet(key, value) {
   }
   if (res?.error) throw new Error(`Kan '${key}' niet opslaan: ${res.error.message || res.error}${res.error.code ? ` (${res.error.code})` : ''}`)
 }
+
+// ── Controle vóór bewaren ────────────────────────────────────────────────────
+// Leest één sleutel samen met het tijdstip van de laatste wijziging (updated_at).
+//  - Rij bestaat niet → { value: null, ts: null }
+//  - Fout → GOOIT een fout (zoals dbGet)
+export async function dbGetRow(key) {
+  if (configError) throw new Error(configError)
+  let res
+  try {
+    res = await withTimeout(
+      () => supabase.from('app_data').select('value,updated_at').eq('id', key).maybeSingle(),
+      `laden van '${key}'`
+    )
+  } catch (e) {
+    throw new Error(`Kan '${key}' niet laden: ${e?.message || e}`)
+  }
+  const { data, error } = res
+  if (error) throw new Error(`Kan '${key}' niet laden: ${error.message || error}${error.code ? ` (${error.code})` : ''}`)
+  if (!data) return { value: null, ts: null }
+  if (data.value == null) return { value: null, ts: data.updated_at || null }
+  try {
+    return { value: JSON.parse(data.value), ts: data.updated_at || null }
+  } catch {
+    throw new Error(`De gegevens van '${key}' zijn beschadigd (geen geldige JSON).`)
+  }
+}
+
+// Schrijft één sleutel, maar ALLEEN als de rij in de database nog exact de versie
+// `prevTs` heeft (prevTs = null: de rij mag nog niet bestaan). Heeft iemand anders
+// intussen bewaard, dan wordt er NIETS geschreven en komt { ok: false } terug:
+// de app haalt dan eerst de nieuwste versie op. Zo kan een tabblad dat lang
+// openstond nooit blind het werk van een collega overschrijven.
+export async function dbSetIf(key, value, prevTs) {
+  if (configError) throw new Error(configError)
+  let ts = new Date().toISOString()
+  const prevMs = prevTs ? Date.parse(prevTs) : NaN
+  if (!isNaN(prevMs) && Date.parse(ts) <= prevMs) ts = new Date(prevMs + 1).toISOString() // altijd een nieuw, later tijdstip
+  const row = { id: key, value: JSON.stringify(value), updated_at: ts }
+  let res
+  try {
+    res = await withTimeout(
+      () => prevTs == null
+        ? supabase.from('app_data').insert(row).select('id')
+        : supabase.from('app_data').update({ value: row.value, updated_at: ts }).eq('id', key).eq('updated_at', prevTs).select('id'),
+      `opslaan van '${key}'`
+    )
+  } catch (e) {
+    throw new Error(`Kan '${key}' niet opslaan: ${e?.message || e}`)
+  }
+  if (res?.error) {
+    if (prevTs == null && res.error.code === '23505') return { ok: false } // rij bestaat intussen al
+    throw new Error(`Kan '${key}' niet opslaan: ${res.error.message || res.error}${res.error.code ? ` (${res.error.code})` : ''}`)
+  }
+  if (!Array.isArray(res?.data) || res.data.length !== 1) return { ok: false }
+  return { ok: true, ts }
+}
