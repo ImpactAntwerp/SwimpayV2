@@ -343,7 +343,12 @@ const _sticky={}
 const _stickyKey=k=>'sw_ui_'+k
 function stickyPut(key,v){const s={d:todayBE(),v};_sticky[key]=s;try{sessionStorage.setItem(_stickyKey(key),JSON.stringify(s))}catch{}}
 function stickyGet(key,valid){let s=_sticky[key];if(!s){try{s=JSON.parse(sessionStorage.getItem(_stickyKey(key))||'null')}catch{s=null}}return s&&s.d===todayBE()&&(!valid||valid(s.v))?s.v:undefined}
-function _stickyClear(){Object.keys(_sticky).forEach(k=>delete _sticky[k]);try{Object.keys(sessionStorage).filter(k=>k.startsWith('sw_ui_')).forEach(k=>sessionStorage.removeItem(k))}catch{}}
+function _stickyClear(){Object.keys(_sticky).forEach(k=>delete _sticky[k]);try{Object.keys(sessionStorage).filter(k=>k.startsWith('sw_ui_')).forEach(k=>sessionStorage.removeItem(k))}catch{};try{localStorage.removeItem(KLAAR_KEY)}catch{}}
+// Afgewerkte weken die iemand op het Dashboard heeft weggeklikt ("Klaar"). Alleen in deze browser
+// onthouden (lijst van maandagen); gaat nooit naar de database en verandert niets aan de gegevens.
+const KLAAR_KEY='sw_ui_klaar'
+function klaarGet(){try{const v=JSON.parse(localStorage.getItem(KLAAR_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return[]}}
+function klaarPut(a){try{localStorage.setItem(KLAAR_KEY,JSON.stringify(a))}catch{}}
 function useSticky(key,init,valid){
   const[v,setV]=useState(()=>{const s=stickyGet(key,valid);return s!==undefined?s:(typeof init==='function'?init():init)})
   const set=nv=>{setV(nv);stickyPut(key,nv)}
@@ -850,6 +855,12 @@ function Dashboard({onGoto,sched,att,inst,comm,entries,unlocked,conf,holidays,on
     return out
   },[sched,refs,conf,unlocked,holidays,_tb])
   const waitN=wkRows.reduce((t,r)=>t+r.open.length,0)
+  // Een week die helemaal klaar is, kan je wegklikken. Staat er later toch weer een les open, dan komt ze vanzelf terug.
+  const[hidWk,setHidWk]=useState(klaarGet)
+  const wkKlaar=r=>r.n>0&&r.open.length===0&&r.later===0
+  const hiddenWk=wkRows.filter(r=>wkKlaar(r)&&hidWk.includes(r.wk))
+  const hideWk=wk=>{const n=[...new Set([...hidWk,wk])].filter(w=>wkRows.some(r=>r.wk===w));setHidWk(n);klaarPut(n)}
+  const showWk=()=>{setHidWk([]);klaarPut([])}
   const oldN=wkRows.reduce((t,r)=>t+r.open.filter(x=>x.date<addDays(_tb,-7)).length,0)
   const[showDone,setShowDone]=useState(false)
   const[showVac,setShowVac]=useState(false)
@@ -940,19 +951,23 @@ function Dashboard({onGoto,sched,att,inst,comm,entries,unlocked,conf,holidays,on
       </div>
       <div style={{padding:'10px 20px 6px'}}>
       <p style={{margin:'0 0 8px',fontSize:14}}>{waitN===0?'Alle lessen tot en met vandaag zijn bevestigd.':<><b style={{fontWeight:600}}>{waitN} {waitN===1?'les wacht':'lessen wachten'}</b> op bevestiging{oldN>0?`, ${oldN} daarvan ${oldN===1?'is':'zijn'} ouder dan een week`:''}.</>}</p>
-      {wkRows.map((r,k)=><div key={r.wk} style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:'4px 14px',padding:'6px 0',minHeight:36,borderTop:`1px solid ${C.line}`}}>
-        <div style={{flex:'0 0 150px',fontSize:14,lineHeight:1.25,fontWeight:r.n?600:400}}>{fmtShort(r.wk)} – {fmtShort(r.end)}{k===0&&<span style={{display:'block',fontWeight:400,fontSize:12.5}}>deze week</span>}</div>
+      {wkRows.filter(r=>!hiddenWk.includes(r)).map(r=><div key={r.wk} style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:'4px 14px',padding:'6px 0',minHeight:36,borderTop:`1px solid ${C.line}`}}>
+        <div style={{flex:'0 0 150px',fontSize:14,lineHeight:1.25,fontWeight:r.n?600:400}}>{fmtShort(r.wk)} – {fmtShort(r.end)}{r.wk===wkRows[0].wk&&<span style={{display:'block',fontWeight:400,fontSize:12.5}}>deze week</span>}</div>
         {r.n===0?<div style={{flex:1,fontSize:14}}>{r.vac?`${r.vac}, geen les`:'Geen lessen gepland'}</div>:<>
           <div aria-hidden="true" style={{flex:'0 0 92px',height:10,boxSizing:'border-box',borderRadius:999,background:C.tint,border:`1px solid ${C.deep}`,overflow:'hidden'}}><div style={{width:`${Math.round(100*r.done/r.n)}%`,height:'100%',background:C.deep}}/></div>
           <div style={{flex:'0 0 80px',fontSize:14,fontWeight:600}}>{r.done} van {r.n}</div>
           <div style={{flex:1,display:'flex',justifyContent:'flex-end',flexWrap:'wrap',gap:6}}>
-            {r.open.length===0&&r.later===0&&<PillOk>Klaar</PillOk>}
+            {wkKlaar(r)&&<button onClick={()=>hideWk(r.wk)} aria-label={`Klaar, week ${fmtShort(r.wk)} – ${fmtShort(r.end)} verbergen`} title="Klik om deze afgewerkte week te verbergen" style={{display:'inline-flex',alignItems:'center',gap:5,height:28,boxSizing:'border-box',padding:'0 11px',borderRadius:999,border:`1.5px solid ${C.aqua}`,background:C.aqua,color:C.ink,fontSize:12,fontWeight:600,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap'}}><IcoCheck size={12}/>Klaar</button>}
             {r.open.length===0&&r.later>0&&<span style={{fontSize:13.5}}>{r.later} {r.later===1?'les moet':'lessen moeten'} nog plaatsvinden</span>}
             {r.open.slice(0,2).map(o=><button key={o.ref} onClick={()=>onGoto&&onGoto({week:r.wk,loc:o.locId})} title={`Open ${o.locName}, ${o.dag.toLowerCase()} ${fmtShort(o.date)} in Overzicht lessen`} style={{height:30,padding:'0 12px',borderRadius:10,border:`1.5px solid ${C.deep}`,background:C.deep,color:C.white,fontSize:12.5,fontWeight:600,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap'}}>{o.locName}, {o.dag.slice(0,2).toLowerCase()}</button>)}
             {r.open.length>2&&<button onClick={()=>onGoto&&onGoto({week:r.wk,loc:r.open[2].locId})} title="Open deze week in Overzicht lessen" style={{height:30,padding:'0 12px',borderRadius:10,border:`1.5px solid ${C.deep}`,background:C.deep,color:C.white,fontSize:12.5,fontWeight:600,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap'}}>en {r.open.length-2} andere</button>}
           </div>
         </>}
       </div>)}
+      {hiddenWk.length>0&&<div data-verborgen="1" style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:'4px 12px',padding:'8px 0',borderTop:`1px solid ${C.line}`,fontSize:13.5}}>
+        <span>{hiddenWk.length} afgewerkte {hiddenWk.length===1?'week':'weken'} verborgen</span>
+        <button onClick={showWk} style={S.btnSm}>Toon opnieuw</button>
+      </div>}
       </div>
     </section>
     <section aria-labelledby="mwa-titel" style={{...S.card,padding:'12px 18px',flex:'2 1 320px',minWidth:0,marginBottom:0}}>
