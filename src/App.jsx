@@ -333,7 +333,7 @@ const S={
   inp:{padding:'7px 10px',border:`1.5px solid ${C.soft}`,borderRadius:8,fontSize:13,fontFamily:'inherit',background:C.white,color:C.ink},
   td:{padding:'8px 14px',color:C.ink,verticalAlign:'middle'},
   th:{padding:'8px 14px',textAlign:'left',fontWeight:600,fontSize:12,color:C.deep},
-  card:{background:C.white,borderRadius:16,padding:20,border:`1.5px solid ${C.line}`,marginBottom:16},
+  card:{background:C.white,borderRadius:16,padding:20,border:`1.5px solid ${C.deep}`,marginBottom:16},
   btnP:{background:C.deep,color:C.white,border:'none',borderRadius:12,padding:'8px 16px',fontSize:13,fontWeight:600,cursor:'pointer',fontFamily:'inherit'},
   btnS:{background:C.white,color:C.deep,border:`1.5px solid ${C.deep}`,borderRadius:12,padding:'7px 16px',fontSize:13,fontWeight:600,cursor:'pointer',fontFamily:'inherit'},
   btnSm:{background:C.tint,color:C.ink,border:'none',borderRadius:10,padding:'5px 10px',fontSize:12,fontWeight:600,cursor:'pointer',fontFamily:'inherit'},
@@ -537,10 +537,10 @@ class ErrorBoundary extends React.Component{
   }
 }
 function SBadge({s}){const z=s==='zelfstandige';return <span style={{padding:'2px 7px',borderRadius:20,fontSize:11,fontWeight:600,background:z?'#fff3e1':'#edf1fd',color:z?'#975b00':'#2b49a6'}}>{z?'Zelfstandige':'Vrijwilliger'}</span>}
-function Title({t,s}){return <div style={{marginBottom:14}}><h1 style={{fontSize:26,lineHeight:1.15,fontWeight:600,color:C.deep,margin:'0 0 2px'}}>{t}</h1>{s&&<p style={{color:C.soft,fontSize:13,margin:0}}>{s}</p>}</div>}
+function Title({t,s}){return <div style={{marginBottom:14}}><h1 style={{fontSize:26,lineHeight:1.15,fontWeight:600,color:C.deep,margin:'0 0 2px'}}>{t}</h1>{s&&<p style={{color:C.ink,fontSize:13.5,margin:0}}>{s}</p>}</div>}
 function TypeBadge({type}){return <span style={{padding:'2px 7px',borderRadius:20,fontSize:11,fontWeight:600,background:'#edf1fd',color:'#2b49a6'}}>{LL[type]||type}</span>}
 function SPill({on,labelOn,labelOff,onClick}){return <button onClick={onClick} style={{padding:'4px 11px',borderRadius:20,border:'none',cursor:'pointer',fontWeight:600,fontSize:12,fontFamily:'inherit',background:on?'#b5f0f0':'#fee2e2',color:on?'#363029':'#dc2626',whiteSpace:'nowrap'}}>{on?'✓ '+labelOn:'✗ '+labelOff}</button>}
-function MetCard({label,val,color,sub}){return <div style={{background:'#fff',borderRadius:10,padding:'14px 16px',border:'1px solid #e6e1d6'}}><div style={{fontSize:11,color:'#6b6359',marginBottom:5,fontWeight:600,textTransform:'uppercase',letterSpacing:'0.5px'}}>{label}</div><div style={{fontSize:30,fontWeight:800,color,lineHeight:1}}>{val}</div><div style={{fontSize:11,color:'#6b6359',marginTop:3}}>{sub}</div></div>}
+function MetCard({label,val,color,sub}){return <div style={{background:C.white,borderRadius:16,padding:'12px 16px',border:`1.5px solid ${C.deep}`}}><div style={{fontSize:13,color:C.ink,marginBottom:4,fontWeight:600}}>{label}</div><div style={{fontSize:28,fontWeight:600,color,lineHeight:1.1}}>{val}</div><div style={{fontSize:12.5,color:C.ink,marginTop:2}}>{sub}</div></div>}
 
 export default function App(){
   const [tab,setTab]=useState('dashboard')
@@ -888,25 +888,27 @@ function Dashboard({onGoto,sched,att,inst,comm,entries,unlocked,conf,holidays,on
         <select value={viewYear} onChange={e=>setViewYear(+e.target.value)} style={{...S.inp,width:82,padding:'6px 10px'}}>{yearOpts().map(y=><option key={y}>{y}</option>)}</select>
       </div>
     </div>
-    <section aria-labelledby="ntb-titel" style={{...S.card,padding:'16px 20px 8px'}}>
-      <div style={{display:'flex',alignItems:'baseline',justifyContent:'space-between',gap:12,flexWrap:'wrap',marginBottom:2}}>
-        <h2 id="ntb-titel" style={{margin:0,fontSize:17,fontWeight:600,color:C.deep}}>Nog te bevestigen</h2>
-        <span style={{fontSize:13,color:C.soft}}>laatste 6 weken</span>
+    <section aria-labelledby="ntb-titel" style={{...S.card,padding:0,overflow:'hidden'}}>
+      <div style={{display:'flex',alignItems:'baseline',justifyContent:'space-between',gap:12,flexWrap:'wrap',padding:'10px 20px',background:C.deep,color:C.white}}>
+        <h2 id="ntb-titel" style={{margin:0,fontSize:17,fontWeight:600}}>Nog te bevestigen</h2>
+        <span style={{fontSize:13}}>laatste 6 weken</span>
       </div>
-      <p style={{margin:'0 0 8px',fontSize:13.5}}>{waitN===0?'Alle lessen tot en met vandaag zijn bevestigd.':<><b style={{fontWeight:600}}>{waitN} {waitN===1?'les wacht':'lessen wachten'}</b> op bevestiging{oldN>0?`, ${oldN} daarvan ${oldN===1?'is':'zijn'} ouder dan een week`:''}.</>}</p>
+      <div style={{padding:'10px 20px 6px'}}>
+      <p style={{margin:'0 0 8px',fontSize:14}}>{waitN===0?'Alle lessen tot en met vandaag zijn bevestigd.':<><b style={{fontWeight:600}}>{waitN} {waitN===1?'les wacht':'lessen wachten'}</b> op bevestiging{oldN>0?`, ${oldN} daarvan ${oldN===1?'is':'zijn'} ouder dan een week`:''}.</>}</p>
       {wkRows.map((r,k)=><div key={r.wk} style={{display:'flex',alignItems:'center',flexWrap:'wrap',gap:'4px 14px',padding:'6px 0',minHeight:36,borderTop:`1px solid ${C.line}`}}>
-        <div style={{flex:'0 0 200px',fontSize:13.5,fontWeight:r.n?600:400,color:r.n?C.ink:C.soft}}>{fmtShort(r.wk)} – {fmtShort(r.end)}{k===0&&<span style={{fontWeight:400,fontSize:12,color:C.soft}}> (deze week)</span>}</div>
-        {r.n===0?<div style={{flex:1,fontSize:13.5,color:C.soft}}>{r.vac?`${r.vac}, geen les`:'Geen lessen gepland'}</div>:<>
-          <div aria-hidden="true" style={{flex:'0 0 92px',height:10,borderRadius:999,background:C.tint,overflow:'hidden'}}><div style={{width:`${Math.round(100*r.done/r.n)}%`,height:'100%',borderRadius:999,background:C.blue}}/></div>
-          <div style={{flex:'0 0 80px',fontSize:13.5}}>{r.done} van {r.n}</div>
+        <div style={{flex:'0 0 200px',fontSize:14,fontWeight:r.n?600:400}}>{fmtShort(r.wk)} – {fmtShort(r.end)}{k===0&&<span style={{fontWeight:400,fontSize:12.5}}> (deze week)</span>}</div>
+        {r.n===0?<div style={{flex:1,fontSize:14}}>{r.vac?`${r.vac}, geen les`:'Geen lessen gepland'}</div>:<>
+          <div aria-hidden="true" style={{flex:'0 0 92px',height:10,boxSizing:'border-box',borderRadius:999,background:C.tint,border:`1px solid ${C.deep}`,overflow:'hidden'}}><div style={{width:`${Math.round(100*r.done/r.n)}%`,height:'100%',background:C.deep}}/></div>
+          <div style={{flex:'0 0 80px',fontSize:14,fontWeight:600}}>{r.done} van {r.n}</div>
           <div style={{flex:1,display:'flex',justifyContent:'flex-end',flexWrap:'wrap',gap:6}}>
             {r.open.length===0&&r.later===0&&<PillOk>Klaar</PillOk>}
-            {r.open.length===0&&r.later>0&&<span style={{fontSize:13,color:C.soft}}>{r.later} {r.later===1?'les moet':'lessen moeten'} nog plaatsvinden</span>}
-            {r.open.slice(0,2).map(o=><button key={o.ref} onClick={()=>onGoto&&onGoto({week:r.wk,loc:o.locId})} title={`Open ${o.locName}, ${o.dag.toLowerCase()} ${fmtShort(o.date)} in Overzicht lessen`} style={{height:30,padding:'0 12px',borderRadius:999,border:`1.5px solid ${C.deep}`,background:C.white,color:C.deep,fontSize:12.5,fontWeight:600,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap'}}>{o.locName}, {o.dag.slice(0,2).toLowerCase()}</button>)}
-            {r.open.length>2&&<button onClick={()=>onGoto&&onGoto({week:r.wk,loc:r.open[2].locId})} title="Open deze week in Overzicht lessen" style={{height:30,padding:'0 12px',borderRadius:999,border:`1.5px solid ${C.deep}`,background:C.white,color:C.deep,fontSize:12.5,fontWeight:600,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap'}}>en {r.open.length-2} andere</button>}
+            {r.open.length===0&&r.later>0&&<span style={{fontSize:13.5}}>{r.later} {r.later===1?'les moet':'lessen moeten'} nog plaatsvinden</span>}
+            {r.open.slice(0,2).map(o=><button key={o.ref} onClick={()=>onGoto&&onGoto({week:r.wk,loc:o.locId})} title={`Open ${o.locName}, ${o.dag.toLowerCase()} ${fmtShort(o.date)} in Overzicht lessen`} style={{height:30,padding:'0 12px',borderRadius:999,border:`1.5px solid ${C.deep}`,background:C.deep,color:C.white,fontSize:12.5,fontWeight:600,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap'}}>{o.locName}, {o.dag.slice(0,2).toLowerCase()}</button>)}
+            {r.open.length>2&&<button onClick={()=>onGoto&&onGoto({week:r.wk,loc:r.open[2].locId})} title="Open deze week in Overzicht lessen" style={{height:30,padding:'0 12px',borderRadius:999,border:`1.5px solid ${C.deep}`,background:C.deep,color:C.white,fontSize:12.5,fontWeight:600,cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap'}}>en {r.open.length-2} andere</button>}
           </div>
         </>}
       </div>)}
+      </div>
     </section>
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:12,marginBottom:18}}>
       <MetCard label="Communicatie open" val={commOpen} color={commOpen>0?'#2b49a6':'#2b49a6'} sub="overeenkomst/ouders/niveaus"/>
@@ -924,10 +926,10 @@ function Dashboard({onGoto,sched,att,inst,comm,entries,unlocked,conf,holidays,on
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:6}}>
         <div style={{width:4,height:20,background:'#2b49a6',borderRadius:2}}/>
         <h3 style={{fontSize:15,fontWeight:700,margin:0}}>Communicatie en contracten vervangingen</h3>
-        <span style={{fontSize:12,color:'#6b6359'}}>{commRows.length} open</span>
+        <span style={{fontSize:12,color:'#363029'}}>{commRows.length} open</span>
       </div>
-      <p style={{fontSize:12,color:'#6b6359',marginBottom:14}}>Alle 3 kolommen groen → rij bevestigen en verwijderen. Vervanger invullen synchroniseert naar Overzicht lessen.</p>
-      {commRows.length===0?<p style={{color:'#6b6359',fontSize:13,textAlign:'center',padding:'14px 0'}}>✓ Alles afgehandeld</p>:
+      <p style={{fontSize:12,color:'#363029',marginBottom:14}}>Alle 3 kolommen groen → rij bevestigen en verwijderen. Vervanger invullen synchroniseert naar Overzicht lessen.</p>
+      {commRows.length===0?<p style={{color:'#363029',fontSize:13,textAlign:'center',padding:'14px 0'}}>✓ Alles afgehandeld</p>:
         <div style={{overflowX:'auto'}}>
           <table style={{width:'100%',borderCollapse:'collapse',fontSize:12.5}}>
             <thead><tr style={{background:'#2b49a6'}}>{['Datum','Dag','Locatie','Sessie','Afwezige','Vervanger','Overeenkomst','Contact ouders','Niveaus',''].map(h=><th key={h} style={{...S.th,color:'#ffffff',padding:'9px 12px',...(h===''?STK:{})}}>{h}</th>)}</tr></thead>
@@ -949,7 +951,7 @@ function Dashboard({onGoto,sched,att,inst,comm,entries,unlocked,conf,holidays,on
                 <td style={{...S.td,whiteSpace:'nowrap'}}><SPill on={c.contactOuders} labelOn="Verzonden" labelOff="Niet verzonden" onClick={()=>setC(a.key,{contactOuders:!c.contactOuders})}/></td>
                 <td style={{...S.td,whiteSpace:'nowrap'}}><SPill on={c.niveaus} labelOn="Verzonden" labelOff="Niet doorgegeven" onClick={()=>setC(a.key,{niveaus:!c.niveaus})}/></td>
                 <td style={{...S.td,whiteSpace:'nowrap',...STK}}>
-                  <button onClick={()=>ok&&confirmC(a.key)} title={ok?'Bevestig':'Eerst alle 3 afvinken'} style={{padding:'5px 10px',borderRadius:7,border:'none',cursor:ok?'pointer':'not-allowed',fontWeight:600,fontSize:11,fontFamily:'inherit',background:ok?'#2b49a6':'#edf1fd',color:ok?'#b5f0f0':'#6b6359',whiteSpace:'nowrap'}}>
+                  <button onClick={()=>ok&&confirmC(a.key)} title={ok?'Bevestig':'Eerst alle 3 afvinken'} style={{padding:'5px 10px',borderRadius:7,border:'none',cursor:ok?'pointer':'not-allowed',fontWeight:600,fontSize:11,fontFamily:'inherit',background:ok?'#2b49a6':'#edf1fd',color:ok?'#b5f0f0':'#363029',whiteSpace:'nowrap'}}>
                     {ok?'✓ Bevestigen':'Wacht op alles'}
                   </button>
                 </td>
@@ -966,21 +968,21 @@ function Dashboard({onGoto,sched,att,inst,comm,entries,unlocked,conf,holidays,on
         <button onClick={()=>setShowDone(s=>!s)} style={{background:'none',border:'none',cursor:'pointer',display:'flex',alignItems:'center',gap:8,fontFamily:'inherit',padding:0,width:'100%'}}>
           <div style={{width:4,height:18,background:'#2b49a6',borderRadius:2,flexShrink:0}}/>
           <span style={{fontSize:14,fontWeight:700,color:'#363029'}}>Bevestigde vervangingen</span>
-          <span style={{fontSize:12,color:'#6b6359',marginLeft:2}}>{doneRows.length} afgehandeld</span>
-          <span style={{marginLeft:'auto',fontSize:13,color:'#6b6359'}}>{showDone?'▲ Verbergen':'▼ Tonen'}</span>
+          <span style={{fontSize:12,color:'#363029',marginLeft:2}}>{doneRows.length} afgehandeld</span>
+          <span style={{marginLeft:'auto',fontSize:13,color:'#363029'}}>{showDone?'▲ Verbergen':'▼ Tonen'}</span>
         </button>
         {showDone&&<div style={{marginTop:12,overflowX:'auto'}}>
-          <p style={{fontSize:12,color:'#6b6359',marginBottom:10,margin:'0 0 10px'}}>Klik op "Heropenen" als een bevestigde vervanging toch nog gewijzigd moet worden.</p>
+          <p style={{fontSize:12,color:'#363029',marginBottom:10,margin:'0 0 10px'}}>Klik op "Heropenen" als een bevestigde vervanging toch nog gewijzigd moet worden.</p>
           <table style={{width:'100%',borderCollapse:'collapse',fontSize:13}}>
             <thead><tr style={{background:'#ffffff'}}>{['Datum','Dag','Locatie','Sessie','Afwezige','Vervanger',''].map(h=><th key={h} style={{...S.th,padding:'8px 12px'}}>{h}</th>)}</tr></thead>
             <tbody>{doneRows.map((a,i)=>(
               <tr key={a.key} style={{borderBottom:'1px solid #ffffff',background:i%2?'#ffffff':'#fff'}}>
-                <td style={{...S.td,color:'#6b6359',fontSize:12,whiteSpace:'nowrap'}}>{fmtShort(a.date)}</td>
+                <td style={{...S.td,color:'#363029',fontSize:12,whiteSpace:'nowrap'}}>{fmtShort(a.date)}</td>
                 <td style={S.td}>{a.dag}</td>
                 <td style={{...S.td,fontWeight:500}}>{a.locName}</td>
                 <td style={S.td}><TypeBadge type={a.type}/></td>
                 <td style={{...S.td,fontWeight:600}}>{a.name}{a.memberRole&&a.memberRole!=='lesgever'&&<span style={{marginLeft:5,fontSize:11,padding:'1px 6px',borderRadius:20,background:RC[a.memberRole]?.[0]||'#edf1fd',color:RC[a.memberRole]?.[1]||'#363029',fontWeight:600}}>{a.memberRole}</span>}</td>
-                <td style={S.td}>{a.sub?<span style={{padding:'2px 8px',borderRadius:20,fontSize:12,fontWeight:600,background:'#b5f0f0',color:'#363029'}}>{a.sub}</span>:<span style={{color:'#6b6359',fontSize:12}}>—</span>}</td>
+                <td style={S.td}>{a.sub?<span style={{padding:'2px 8px',borderRadius:20,fontSize:12,fontWeight:600,background:'#b5f0f0',color:'#363029'}}>{a.sub}</span>:<span style={{color:'#363029',fontSize:12}}>—</span>}</td>
                 <td style={{...S.td,whiteSpace:'nowrap'}}>
                   <button onClick={()=>{onLog('comm_heropend',`Vervanging heropend voor ${a.name} @ ${a.locName} (${fmtShort(a.date)})`);onSaveComm({...comm,[a.key]:{...getC(a.key),done:false}})}} style={{...S.btnSm,background:'#fff3e1',color:'#975b00',fontSize:12}}>↩ Heropenen</button>
                 </td>
@@ -993,11 +995,11 @@ function Dashboard({onGoto,sched,att,inst,comm,entries,unlocked,conf,holidays,on
         {/* CONSECUTIVE */}
     <div style={S.card}>
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:6}}><div style={{width:4,height:20,background:'#975b00',borderRadius:2}}/><h3 style={{fontSize:15,fontWeight:700,margin:0}}>{`Opeenvolgende uitval — ${MNL[viewMonth]} ${viewYear}`}</h3></div>
-      <p style={{fontSize:12,color:'#6b6359',marginBottom:10}}>Meerdere weken op rij afwezig op dezelfde sessie.</p>
-      {consec.length===0?<p style={{color:'#6b6359',fontSize:13,textAlign:'center',padding:'10px 0'}}>✓ Geen opeenvolgende uitval</p>:
+      <p style={{fontSize:12,color:'#363029',marginBottom:10}}>Meerdere weken op rij afwezig op dezelfde sessie.</p>
+      {consec.length===0?<p style={{color:'#363029',fontSize:13,textAlign:'center',padding:'10px 0'}}>✓ Geen opeenvolgende uitval</p>:
         <div style={{display:'flex',flexDirection:'column',gap:8}}>{consec.map((g,i)=>(
           <div key={i} style={{borderRadius:10,border:'2px solid #ffbd59',background:'#fff3e1',padding:'10px 14px',display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-            <div style={{minWidth:140}}><div style={{fontWeight:700,fontSize:14}}>{g.name}</div><div style={{fontSize:12,color:'#6b6359'}}>{g.locName} · {g.dag}</div></div>
+            <div style={{minWidth:140}}><div style={{fontWeight:700,fontSize:14}}>{g.name}</div><div style={{fontSize:12,color:'#363029'}}>{g.locName} · {g.dag}</div></div>
             <div style={{display:'flex',gap:5,flex:1,flexWrap:'wrap'}}>{g.weeks.map((w,j)=>({w,s:g.subs[j]})).sort((a,b)=>a.w.localeCompare(b.w)).map(({w,s},j)=>(
               <span key={j} style={{padding:'3px 9px',borderRadius:20,fontSize:12,fontWeight:600,background:s?'#b5f0f0':'#fee2e2',color:s?'#363029':'#991b1b',border:`1px solid ${s?'#b5f0f0':'#fca5a5'}`}}>
                 {fmtShort(getDayDate(w,g.dag))} {s?'→ '+s:'⚠ open'}
@@ -1018,7 +1020,7 @@ function Dashboard({onGoto,sched,att,inst,comm,entries,unlocked,conf,holidays,on
           <td style={{...S.td,fontWeight:600}}>{g.name}{g.memberRole&&g.memberRole!=='lesgever'&&<span style={{marginLeft:5,fontSize:11,padding:'1px 6px',borderRadius:20,background:RC[g.memberRole]?.[0]||'#edf1fd',color:RC[g.memberRole]?.[1]||'#363029',fontWeight:600}}>{g.memberRole}</span>}</td><td style={S.td}>{g.locName}</td><td style={S.td}>{g.dag}</td><td style={S.td}><TypeBadge type={g.type}/></td>
           <td style={S.td}>{fmtShort(getDayDate(g.weeks[0],g.dag))}</td>
           <td style={S.td}>{g.subs[0]?<span style={{padding:'2px 8px',borderRadius:20,fontSize:12,fontWeight:600,background:'#b5f0f0',color:'#363029'}}>{g.subs[0]}</span>:<span style={{padding:'2px 8px',borderRadius:20,fontSize:12,fontWeight:600,background:'#fee2e2',color:'#dc2626'}}>Geen</span>}</td>
-          <td style={{...S.td,color:'#6b6359',fontStyle:g.notes&&g.notes[0]?'normal':'italic',maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={g.notes&&g.notes[0]?g.notes[0]:''}>{g.notes&&g.notes[0]?g.notes[0]:'—'}</td>
+          <td style={{...S.td,color:'#363029',fontStyle:g.notes&&g.notes[0]?'normal':'italic',maxWidth:180,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}} title={g.notes&&g.notes[0]?g.notes[0]:''}>{g.notes&&g.notes[0]?g.notes[0]:'—'}</td>
         </tr>))}</tbody>
       </table></div>
     </div>}
@@ -1205,8 +1207,8 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
   const ROLE_SHORT={coordinator:'coörd.',redder:'redder',onthaalmedewerker:'onthaal',toezichter:'toezicht',hulp_coordinator_np:'hulp coörd.',hulp_coordinator_p:'hulp coörd. bet.'}
   const navBtn={width:38,height:38,borderRadius:12,border:`1.5px solid ${C.deep}`,background:C.white,cursor:'pointer',display:'flex',alignItems:'center',justifyContent:'center'}
   const hdrBtn={...S.btnS,height:38,padding:'0 14px',boxSizing:'border-box'}
-  const seg=(on,dark)=>({height:26,padding:'0 7px',border:'none',fontFamily:'inherit',fontSize:11.5,fontWeight:on?600:400,cursor:'pointer',background:on?(dark?C.ink:C.tint):C.white,color:on?(dark?C.white:C.ink):C.soft})
-  const mini={height:28,boxSizing:'border-box',borderRadius:8,border:`1.5px solid ${C.soft}`,background:C.white,fontSize:13,color:C.ink,fontFamily:'inherit'}
+  const seg=(on,dark)=>({height:26,padding:'0 7px',border:'none',fontFamily:'inherit',fontSize:11.5,fontWeight:on?600:400,cursor:'pointer',background:on?(dark?C.ink:C.tint):C.white,color:on?(dark?C.white:C.ink):C.ink})
+  const mini={height:28,boxSizing:'border-box',borderRadius:8,border:`1.5px solid ${C.ink}`,background:C.white,fontSize:13,color:C.ink,fontFamily:'inherit'}
   const confirmClick=sess=>{if(saving)return;setSaving(true);setTimeout(()=>setSaving(false),3000);confirmSess(sess)}
 
   const renderSess=sess=>{
@@ -1225,26 +1227,30 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
       if(a.aanwezig!==false){if(inames.includes(m.name)){pn++;ph+=h}}else if(a.sub&&a.sub.trim()&&inames.includes(a.sub.trim())){pn++;ph+=h}})
     const cnt=(n,h)=>`${n} prestatie${n===1?'':'s'}, ${fmtH(h)} uur`
     const sumTxt=conf?(myE.length?cnt(myE.length,myE.reduce((t,e)=>t+e.hours,0)):'afgelast, 0 uur'):cnt(pn,ph)
-    return(<article key={sess.id} style={{background:conf?C.tint:C.white,border:`1.5px ${vacIdle?'dashed':'solid'} ${conf?C.tint:editing?'#ffbd59':vacIdle?C.blue:C.deep}`,borderRadius:16,padding:'8px 12px 8px 14px'}}>
-      {vac&&<div style={{fontSize:12,fontWeight:600,color:C.deep,marginBottom:4}}>{vac.name}, geen les</div>}
-      {fd&&<div style={{fontSize:12,color:C.soft,marginBottom:4}}>{fd.name} (feestdag)</div>}
-      <header style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'6px 10px'}}>
-        <Dot type={sess.type} size={12}/>
+    // Kop in een vol kleurvlak: donkerblauw = nog te bevestigen, lichtblauw = bevestigd,
+    // zachte tint = vakantiedag waar niets hoeft. Het woord staat er altijd bij.
+    const hBg=conf?C.aqua:vacIdle?C.tint:C.deep,hFg=conf||vacIdle?C.ink:C.white
+    const onDark=!conf&&!vacIdle
+    return(<article key={sess.id} data-status={conf?'bevestigd':vacIdle?'vakantie':'open'} style={{background:C.white,border:`1.5px ${vacIdle?'dashed':'solid'} ${conf?C.aqua:editing?'#ffbd59':vacIdle?C.blue:C.deep}`,borderRadius:16,overflow:'hidden'}}>
+      <header style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'6px 10px',padding:'8px 12px 8px 14px',background:hBg,color:hFg}}>
+        {vac&&<div style={{flexBasis:'100%',fontSize:12.5,fontWeight:600}}>{vac.name}, geen les</div>}
+        {fd&&<div style={{flexBasis:'100%',fontSize:12.5}}>{fd.name} (feestdag)</div>}
+        <span aria-hidden="true" style={{display:'inline-block',flex:'0 0 auto',width:12,height:12,boxSizing:'border-box',borderRadius:999,background:typeDot(sess.type),border:`1.5px solid ${onDark?C.white:C.ink}`}}/>
         <h2 style={{margin:0,fontSize:15,fontWeight:600}}>{LL[sess.type]||sess.type}</h2>
-        <span style={{fontSize:13,color:C.soft}}>{sess.duur}</span>
-        <span style={{fontSize:13,color:C.soft}}>{sess.members.length} lesgever{sess.members.length===1?'':'s'}{absCnt>0?`, ${absCnt} afwezig`:''}</span>
+        <span style={{fontSize:13}}>{sess.duur}</span>
+        <span style={{fontSize:13}}>{sess.members.length} lesgever{sess.members.length===1?'':'s'}{absCnt>0?`, ${absCnt} afwezig`:''}</span>
         {editing&&<span style={{padding:'3px 10px',borderRadius:999,background:'#fff3e1',color:'#975b00',fontSize:12,fontWeight:600}}>Wijzigen bezig</span>}
-        {conf&&!show?<span style={{flex:'1 1 200px',minWidth:0,fontSize:13,color:C.soft,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{sess.members.map(m=>m.name).join(', ')}</span>:<span style={{flex:1}}/>}
+        {conf&&!show?<span style={{flex:'1 1 200px',minWidth:0,fontSize:13,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{sess.members.map(m=>m.name).join(', ')}</span>:<span style={{flex:1}}/>}
         {!editMode&&sess.members.length>0&&<span style={{fontSize:13,fontWeight:600,whiteSpace:'nowrap'}}>{sumTxt}</span>}
-        {conf&&<PillOk>Bevestigd</PillOk>}
-        {conf&&<button onClick={()=>setOpenConf(o=>({...o,[sess.id]:!o[sess.id]}))} aria-expanded={show} style={{...S.btnSm,height:34}}>{show?'Verberg':'Toon'}</button>}
+        {conf&&<span style={{display:'inline-flex',alignItems:'center',gap:5,padding:'3px 10px',borderRadius:999,background:C.white,color:C.ink,fontSize:12,fontWeight:600,whiteSpace:'nowrap'}}><IcoCheck size={12}/>Bevestigd</span>}
+        {conf&&<button onClick={()=>setOpenConf(o=>({...o,[sess.id]:!o[sess.id]}))} aria-expanded={show} style={{...S.btnSm,height:34,background:C.white}}>{show?'Verberg':'Toon'}</button>}
         {!editMode&&conf&&<button onClick={()=>handleWijzigen(sess.id)} style={{...S.btnS,height:34,padding:'0 12px',boxSizing:'border-box'}}>Wijzigen</button>}
-        {!editMode&&!conf&&!editing&&sess.members.length>0&&<button onClick={()=>confirmClick(sess)} disabled={saving} title={vac?`${vac.name}: bevestigen is niet nodig. Was er toch les, dan kan je hier gewoon bevestigen.`:''} style={{...(vac?S.btnS:S.btnP),height:34,padding:'0 16px',boxSizing:'border-box',opacity:saving?0.6:1,cursor:saving?'not-allowed':'pointer'}}>{saving?'Bezig...':vac?'Toch les? Bevestigen':'Bevestigen'}</button>}
-        {!editMode&&editing&&<button onClick={()=>confirmClick(sess)} disabled={saving} style={{...S.btnP,height:34,padding:'0 16px',boxSizing:'border-box',opacity:saving?0.6:1}}>Opnieuw bevestigen</button>}
+        {!editMode&&!conf&&!editing&&sess.members.length>0&&<button onClick={()=>confirmClick(sess)} disabled={saving} title={vac?`${vac.name}: bevestigen is niet nodig. Was er toch les, dan kan je hier gewoon bevestigen.`:''} style={{...(vac?S.btnS:S.btnP),height:34,padding:'0 16px',boxSizing:'border-box',...(vac?{}:{background:C.white,color:C.deep}),opacity:saving?0.6:1,cursor:saving?'not-allowed':'pointer'}}>{saving?'Bezig...':vac?'Toch les? Bevestigen':'Bevestigen'}</button>}
+        {!editMode&&editing&&<button onClick={()=>confirmClick(sess)} disabled={saving} style={{...S.btnP,height:34,padding:'0 16px',boxSizing:'border-box',background:C.white,color:C.deep,opacity:saving?0.6:1}}>Opnieuw bevestigen</button>}
         {editMode&&<div style={{display:'flex',gap:4}}><button onClick={()=>openEdit(sess)} aria-label="Sessie bewerken" style={{...S.btnSm,height:34}}>✏</button><button onClick={()=>delS(sess.id)} aria-label="Sessie verwijderen" style={{...S.btnSm,height:34,background:'#fee2e2',color:'#dc2626'}}>×</button></div>}
       </header>
-      {show&&!editMode&&sess.substitutes.length>0&&<div style={{fontSize:12,color:C.soft,marginTop:4}}><b style={{fontWeight:600}}>Vaste vervangers:</b> {sess.substitutes.join(', ')}</div>}
-      {show&&<div style={{columns:'300px 3',columnGap:24,marginTop:6}}>
+      {show&&!editMode&&sess.substitutes.length>0&&<div style={{fontSize:12.5,padding:'6px 14px 0'}}><b style={{fontWeight:600}}>Vaste vervangers:</b> {sess.substitutes.join(', ')}</div>}
+      {show&&<div style={{columns:'300px 3',columnGap:24,padding:'4px 12px 8px 14px'}}>
         {sess.members.map((m,i)=>{
           const defH=memberDefH(m,sess.duur)
           const a=getAtt(sess.id,m.name,m.role,defH);const present=a.aanwezig!==false
@@ -1263,7 +1269,7 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
           }
           return(<div key={i} style={{breakInside:'avoid',borderTop:`1px solid ${C.line}`,padding:'3px 0'}}>
             <div style={{display:'flex',alignItems:'center',gap:8,minHeight:30}}>
-              <div title={known?m.name:'Deze naam staat niet in Lesgevers: er worden geen uren voor aangemaakt'} style={{flex:1,minWidth:0,fontSize:13.5,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}><span style={{fontWeight:500}}>{m.name}</span>{m.role!=='lesgever'&&<span style={{fontSize:12,color:C.soft}}> {ROLE_SHORT[m.role]||m.role}</span>}{!known&&<span style={{fontSize:12,fontWeight:600,color:'#991b1b'}}> niet in Lesgevers</span>}</div>
+              <div title={known?m.name:'Deze naam staat niet in Lesgevers: er worden geen uren voor aangemaakt'} style={{flex:1,minWidth:0,fontSize:14,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}><span style={{fontWeight:600}}>{m.name}</span>{m.role!=='lesgever'&&<span style={{fontSize:12.5}}> {ROLE_SHORT[m.role]||m.role}</span>}{!known&&<span style={{fontSize:12,fontWeight:600,color:'#991b1b'}}> niet in Lesgevers</span>}</div>
               <input type="number" step="0.25" min="0" max="12" aria-label={`Uren ${m.name}`} value={a.hours} disabled={conf} title={conf?lockTitle:(m.defHours?`Persoonlijke standaard: ${defH}u (aanpassen via Planning bewerken)`:'Uren')} onWheel={e=>e.target.blur()} onChange={e=>setMA(sess.id,m.name,m.role,defH,{hours:e.target.value})} onBlur={e=>{const h=parseFloat(e.target.value);if(!isNaN(h)&&h!==defH)onLog('uren_aangepast',`Uren voor ${m.name} aangepast naar ${h}u op ${sess.dag} ${LL[sess.type]||sess.type} @ ${curLoc.name}`)}} style={{...mini,width:42,textAlign:'center',padding:0,background:conf?C.tint:C.white,opacity:conf?0.7:1,cursor:conf?'not-allowed':'auto'}}/>
               <div role="group" aria-label={`Aanwezigheid ${m.name}`} title={conf?lockTitle:''} style={{display:'flex',borderRadius:999,border:`1.5px solid ${C.ink}`,overflow:'hidden',flex:'0 0 auto',opacity:conf?0.7:1}}>
                 <button aria-pressed={present} disabled={conf} onClick={()=>{if(!present)markPresent()}} style={{...seg(present,false),cursor:conf?'not-allowed':'pointer'}}>Aanwezig</button>
@@ -1271,7 +1277,7 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
               </div>
             </div>
             {!present&&<div style={{display:'flex',gap:6,padding:'2px 0 4px'}}>
-              <input list={`sl-${sess.id}-${i}`} aria-label={`Vervanger voor ${m.name}`} placeholder="Vervanger" value={a.sub} disabled={conf} title={conf?lockTitle:subBad?'Deze naam staat niet in Lesgevers: er kunnen geen uren voor aangemaakt worden':''} onChange={e=>setMA(sess.id,m.name,m.role,defH,{sub:e.target.value})} onBlur={e=>{if(e.target.value.trim())onLog('vervanger_ingevuld',`Vervanger '${e.target.value.trim()}' ingevuld voor ${m.name}${m.role!=='lesgever'?' ('+m.role+')':''} op ${sess.dag} ${LL[sess.type]||sess.type} @ ${curLoc.name} (${fmtShort(date)})`)}} style={{...mini,flex:'1 1 45%',minWidth:0,padding:'0 9px',borderColor:subBad?'#dc2626':C.soft,color:subBad?'#991b1b':C.ink,opacity:conf?0.7:1,cursor:conf?'not-allowed':'auto'}}/>
+              <input list={`sl-${sess.id}-${i}`} aria-label={`Vervanger voor ${m.name}`} placeholder="Vervanger" value={a.sub} disabled={conf} title={conf?lockTitle:subBad?'Deze naam staat niet in Lesgevers: er kunnen geen uren voor aangemaakt worden':''} onChange={e=>setMA(sess.id,m.name,m.role,defH,{sub:e.target.value})} onBlur={e=>{if(e.target.value.trim())onLog('vervanger_ingevuld',`Vervanger '${e.target.value.trim()}' ingevuld voor ${m.name}${m.role!=='lesgever'?' ('+m.role+')':''} op ${sess.dag} ${LL[sess.type]||sess.type} @ ${curLoc.name} (${fmtShort(date)})`)}} style={{...mini,flex:'1 1 45%',minWidth:0,padding:'0 9px',borderColor:subBad?'#dc2626':C.ink,color:subBad?'#991b1b':C.ink,opacity:conf?0.7:1,cursor:conf?'not-allowed':'auto'}}/>
               <datalist id={`sl-${sess.id}-${i}`}>{sess.substitutes.map(x=><option key={x} value={x}/>)}{inames.map(n=><option key={n} value={n}/>)}</datalist>
               <input aria-label={`Notitie bij vervanging van ${m.name}`} placeholder="Notitie voor vervanger (optioneel)" value={a.note} disabled={conf} title={conf?lockTitle:''} onChange={e=>setMA(sess.id,m.name,m.role,defH,{note:e.target.value})} onBlur={e=>{if(e.target.value.trim())onLog('notitie_vervanging',`Notitie toegevoegd voor ${m.name} op ${sess.dag} ${LL[sess.type]||sess.type} @ ${curLoc.name}: "${e.target.value.trim()}"`)}} style={{...mini,flex:'1 1 55%',minWidth:0,padding:'0 9px',opacity:conf?0.7:1,cursor:conf?'not-allowed':'auto'}}/>
             </div>}
@@ -1297,30 +1303,32 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
       </div>
     </div>
     <div role="group" aria-label="Locaties" style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:4,padding:8,borderRadius:16,background:C.tint,marginBottom:12}}>
-      <span style={{fontSize:13,color:C.soft,padding:'0 6px'}}>{todo.length?`${weekDone} van ${todo.length} lessen bevestigd`:'Geen lessen te bevestigen'}</span>
+      <span style={{fontSize:13,padding:'0 6px'}}>{todo.length?`${weekDone} van ${todo.length} lessen bevestigd`:'Geen lessen te bevestigen'}</span>
       {weekLocs.map(l=>{
         const t=todo.filter(x=>x.locId===l.locId),d=t.filter(x=>x.done).length,sel=loc===l.locId,rest=t.length-d
-        return(<button key={l.locId} onClick={()=>setLoc(l.locId)} aria-pressed={sel} title={`${l.name}${l.stad?' ('+l.stad+')':''}: ${t.length?`${d} van ${t.length} lessen bevestigd`:'geen lessen te bevestigen'}`} style={{height:34,padding:'0 11px',borderRadius:999,border:'none',cursor:'pointer',fontFamily:'inherit',fontSize:13,fontWeight:sel||rest>0?600:400,background:sel?C.deep:C.white,color:sel?C.white:rest>0?C.ink:C.soft}}>{l.name}<span style={{marginLeft:6}}>{t.length?`${d}/${t.length}`:'–'}</span>{editMode&&sel&&<span onClick={e=>{e.stopPropagation();renameLoc()}} title="Naam/stad van deze locatie wijzigen (geldig vanaf deze week)" style={{marginLeft:7,cursor:'pointer',fontSize:12}}>✏</span>}</button>)
+        return(<button key={l.locId} onClick={()=>setLoc(l.locId)} aria-pressed={sel} title={`${l.name}${l.stad?' ('+l.stad+')':''}: ${t.length?`${d} van ${t.length} lessen bevestigd`:'geen lessen te bevestigen'}`} style={{height:34,padding:'0 11px',borderRadius:999,border:'none',cursor:'pointer',fontFamily:'inherit',fontSize:13,fontWeight:sel||rest>0?600:400,background:sel?C.deep:C.white,color:sel?C.white:C.ink}}>{l.name}<span style={{marginLeft:6}}>{t.length?`${d}/${t.length}`:'–'}</span>{editMode&&sel&&<span onClick={e=>{e.stopPropagation();renameLoc()}} title="Naam/stad van deze locatie wijzigen (geldig vanaf deze week)" style={{marginLeft:7,cursor:'pointer',fontSize:12}}>✏</span>}</button>)
       })}
       {editMode&&<button onClick={addLocation} title="Nieuwe locatie toevoegen (geldig vanaf deze week)" style={{height:34,padding:'0 11px',borderRadius:999,border:`1.5px dashed ${C.deep}`,cursor:'pointer',fontSize:13,fontWeight:600,fontFamily:'inherit',background:C.white,color:C.deep}}>+ Locatie</button>}
     </div>
     {weekVacs.map(v=><div key={v.id} role="status" style={{background:C.tint,borderRadius:16,padding:'9px 14px',marginBottom:12,fontSize:13,display:'flex',gap:8,alignItems:'baseline',flexWrap:'wrap'}}>
       <b style={{fontSize:14,fontWeight:600,color:C.deep}}>{v.name}</b>
       <span>{fmtRange(v)}: geen zwemlessen</span>
-      <span style={{color:C.soft}}>Uren ingeven of bevestigen is voor deze dagen niet nodig, maar blijft mogelijk als er toch les was.</span>
+      <span>Uren ingeven of bevestigen is voor deze dagen niet nodig, maar blijft mogelijk als er toch les was.</span>
     </div>)}
     {toast&&<div aria-live="polite" data-toast="1" style={{display:'flex',alignItems:'center',gap:10,padding:'6px 8px 6px 16px',borderRadius:16,background:C.aqua,marginBottom:12,fontSize:14}}>
       <IcoCheck size={18}/>
       <span style={{flex:1}}><b style={{fontWeight:600}}>{toast.t}</b> {toast.s}</span>
       <button onClick={()=>setToast(null)} style={{height:32,padding:'0 12px',borderRadius:10,border:`1.5px solid ${C.ink}`,background:'transparent',color:C.ink,fontSize:13,fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>Sluiten</button>
     </div>}
-    {curLoc&&dayGroups.length===0&&<p style={{color:C.soft,fontSize:13,padding:'14px 0'}}>Geen lessen op deze locatie in deze week.{editMode?' Voeg er een toe met + Sessie.':''}</p>}
+    {curLoc&&dayGroups.length===0&&<p style={{fontSize:13.5,padding:'14px 0'}}>Geen lessen op deze locatie in deze week.{editMode?' Voeg er een toe met + Sessie.':''}</p>}
     {curLoc&&dayGroups.map(g=>{
       const okDay=g.dag in DAY_IDX,date=getDayDate(week,g.dag)
       return(<section key={g.dag||'geen-dag'} style={{display:'flex',flexWrap:'wrap',gap:'6px 16px',padding:'10px 0',borderTop:`2px dashed ${C.aqua}`}}>
-        <div style={{flex:'0 0 96px',paddingTop:8}}>
-          <div style={{fontWeight:600,fontSize:14,color:C.deep}}>{g.dag||'Geen dag'}</div>
-          <div style={{fontSize:12,color:C.soft}}>{okDay?fmtShort(date):'ongeldige dag'}{okDay&&date===today?', vandaag':''}</div>
+        <div style={{flex:'0 0 104px'}}>
+          <div data-dag="1" style={{display:'inline-block',padding:'6px 10px',borderRadius:12,background:C.blue,color:C.ink}}>
+            <div style={{fontWeight:600,fontSize:14}}>{g.dag||'Geen dag'}</div>
+            <div style={{fontSize:12.5}}>{okDay?fmtShort(date):'ongeldige dag'}{okDay&&date===today?', vandaag':''}</div>
+          </div>
         </div>
         <div style={{flex:'1 1 560px',minWidth:0,display:'flex',flexDirection:'column',gap:8}}>{g.list.map(renderSess)}</div>
       </section>)
@@ -1334,14 +1342,14 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
       return(<div style={{position:'fixed',inset:0,background:'rgba(10,20,35,0.72)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:999,padding:20}}>
         <div style={{background:'#fff',borderRadius:14,padding:24,width:'100%',maxWidth:660,maxHeight:'88vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,0.25)'}}>
           <h3 style={{fontSize:16,fontWeight:700,margin:'0 0 6px'}}>🏖 Schoolvakanties en feestdagen</h3>
-          <p style={{fontSize:12,color:'#6b6359',margin:'0 0 14px',lineHeight:1.5}}><b>Schoolvakantie</b>: geen zwemlessen. Boven de week staat een banner en er is geen opvolging nodig; bevestigen blijft mogelijk. <b>Feestdag</b>: de les loopt gewoon door, met een kleine melding op de lesdag. Deze lijst verandert niets aan prestaties, uren of de planning.</p>
+          <p style={{fontSize:12,color:'#363029',margin:'0 0 14px',lineHeight:1.5}}><b>Schoolvakantie</b>: geen zwemlessen. Boven de week staat een banner en er is geen opvolging nodig; bevestigen blijft mogelijk. <b>Feestdag</b>: de les loopt gewoon door, met een kleine melding op de lesdag. Deze lijst verandert niets aan prestaties, uren of de planning.</p>
           {nPast>0&&<button onClick={()=>setHfPast(!hfPast)} style={{...S.btnSm,fontSize:11,marginBottom:10}}>{hfPast?'Afgelopen periodes verbergen':`Toon ook ${nPast} afgelopen periode${nPast===1?'':'s'}`}</button>}
-          {rows.length===0&&<p style={{fontSize:13,color:'#6b6359',margin:'8px 0 12px'}}>Geen periodes. Voeg er hieronder een toe.</p>}
+          {rows.length===0&&<p style={{fontSize:13,color:'#363029',margin:'8px 0 12px'}}>Geen periodes. Voeg er hieronder een toe.</p>}
           {rows.map(h=><div key={h.id} style={{display:'flex',gap:6,marginBottom:6,alignItems:'center',flexWrap:'wrap',opacity:isPast(h)?0.6:1}}>
             <select value={h.type} onChange={e=>hfSet(h.id,e.target.value==='feestdag'?{type:'feestdag',to:h.from}:{type:'vakantie'})} style={{...di,width:128}}><option value="vakantie">Schoolvakantie</option><option value="feestdag">Feestdag</option></select>
             <input value={h.name} placeholder="Naam (bv. Krokusvakantie)" onChange={e=>hfSet(h.id,{name:e.target.value})} style={{...di,flex:1,minWidth:150}}/>
             <input type="date" aria-label="Van" value={h.from} onChange={e=>hfSet(h.id,h.type==='feestdag'||!h.to?{from:e.target.value,to:e.target.value}:{from:e.target.value})} style={di}/>
-            {h.type==='vakantie'&&<><span style={{fontSize:12,color:'#6b6359'}}>t.e.m.</span><input type="date" aria-label="Tot en met" value={h.to} min={h.from||undefined} onChange={e=>hfSet(h.id,{to:e.target.value})} style={di}/></>}
+            {h.type==='vakantie'&&<><span style={{fontSize:12,color:'#363029'}}>t.e.m.</span><input type="date" aria-label="Tot en met" value={h.to} min={h.from||undefined} onChange={e=>hfSet(h.id,{to:e.target.value})} style={di}/></>}
             <button onClick={()=>hfDel(h.id)} title="Deze periode verwijderen" style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>×</button>
           </div>)}
           <div style={{display:'flex',gap:8,marginTop:12,flexWrap:'wrap'}}>
@@ -1362,11 +1370,11 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:10,marginBottom:13}}>
           <div><label style={S.lbl}>Dag</label><select value={sf.dag} onChange={e=>setSf(f=>({...f,dag:e.target.value}))} style={{...S.inp,width:'100%',borderColor:sf.dag?'#e6e1d6':'#dc2626'}}><option value="" disabled>— kies dag —</option>{Object.keys(DAY_IDX).map(d=><option key={d}>{d}</option>)}</select></div>
           <div><label style={S.lbl}>Type</label><select value={sf.type} onChange={e=>setSf(f=>({...f,type:e.target.value}))} style={{...S.inp,width:'100%'}}>{['kids','volwassenen'].map(t=><option key={t} value={t}>{LL[t]}</option>)}</select></div>
-          <div><label style={S.lbl}>Duur</label><input value={sf.duur} onChange={e=>setSf(f=>({...f,duur:e.target.value}))} style={{...S.inp,width:'100%',boxSizing:'border-box',borderColor:readDuur(sf.duur)===null?'#dc2626':'#e6e1d6'}} placeholder="2u" aria-describedby="duur-uitleg"/><div id="duur-uitleg" style={{fontSize:11,marginTop:3,color:readDuur(sf.duur)===null?'#b91c1c':'#6b6359'}}>{readDuur(sf.duur)===null?'Niet leesbaar. Bv. 2u, 1u30, 1,5u of 90min':`= ${fmtH(readDuur(sf.duur))} uur`}</div></div>
+          <div><label style={S.lbl}>Duur</label><input value={sf.duur} onChange={e=>setSf(f=>({...f,duur:e.target.value}))} style={{...S.inp,width:'100%',boxSizing:'border-box',borderColor:readDuur(sf.duur)===null?'#dc2626':'#e6e1d6'}} placeholder="2u" aria-describedby="duur-uitleg"/><div id="duur-uitleg" style={{fontSize:11,marginTop:3,color:readDuur(sf.duur)===null?'#b91c1c':'#363029'}}>{readDuur(sf.duur)===null?'Niet leesbaar. Bv. 2u, 1u30, 1,5u of 90min':`= ${fmtH(readDuur(sf.duur))} uur`}</div></div>
         </div>
         <label style={{...S.lbl,marginBottom:7}}>Lesgevers</label>
-        {sf.members.length>0&&<div style={{fontSize:10.5,color:'#6b6359',marginBottom:4}}>Uren-kolom = structureel standaarduur per persoon (leeg = sessieduur, {fmtH(parseDuur(sf.duur))}u) — geldt vanaf deze week en voor de toekomst</div>}
-        {sf.members.map((m,i)=><div key={i} style={{display:'flex',gap:7,marginBottom:5,alignItems:'center'}}><span style={{flex:1,fontSize:13}}>{m.name}</span><input type="number" step="0.25" min="0.25" max="12" placeholder={parseDuur(sf.duur).toString()} value={m.defHours??''} onWheel={e=>e.target.blur()} onChange={e=>setDH(i,e.target.value)} title="Structureel standaarduur voor deze persoon. Leeg laten = sessieduur. Geldt vanaf de geselecteerde week en voor alle toekomstige weken." style={{...S.inp,width:54,textAlign:'center',padding:'4px 5px',background:(m.defHours!==undefined&&m.defHours!=='')?'#edf1fd':'#fff',borderColor:(m.defHours!==undefined&&m.defHours!=='')?'#809cf0':'#e6e1d6'}}/><span style={{fontSize:11,color:'#6b6359'}}>u</span><select value={m.role} onChange={e=>setR(i,e.target.value)} style={{...S.inp,width:'auto'}}>{ROLES.map(r=><option key={r}>{r}</option>)}</select><button onClick={()=>delM(i)} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>×</button></div>)}
+        {sf.members.length>0&&<div style={{fontSize:10.5,color:'#363029',marginBottom:4}}>Uren-kolom = structureel standaarduur per persoon (leeg = sessieduur, {fmtH(parseDuur(sf.duur))}u) — geldt vanaf deze week en voor de toekomst</div>}
+        {sf.members.map((m,i)=><div key={i} style={{display:'flex',gap:7,marginBottom:5,alignItems:'center'}}><span style={{flex:1,fontSize:13}}>{m.name}</span><input type="number" step="0.25" min="0.25" max="12" placeholder={parseDuur(sf.duur).toString()} value={m.defHours??''} onWheel={e=>e.target.blur()} onChange={e=>setDH(i,e.target.value)} title="Structureel standaarduur voor deze persoon. Leeg laten = sessieduur. Geldt vanaf de geselecteerde week en voor alle toekomstige weken." style={{...S.inp,width:54,textAlign:'center',padding:'4px 5px',background:(m.defHours!==undefined&&m.defHours!=='')?'#edf1fd':'#fff',borderColor:(m.defHours!==undefined&&m.defHours!=='')?'#809cf0':'#e6e1d6'}}/><span style={{fontSize:11,color:'#363029'}}>u</span><select value={m.role} onChange={e=>setR(i,e.target.value)} style={{...S.inp,width:'auto'}}>{ROLES.map(r=><option key={r}>{r}</option>)}</select><button onClick={()=>delM(i)} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>×</button></div>)}
         <div style={{display:'flex',gap:7,marginBottom:13,marginTop:7}}><input list="il" value={nm} onChange={e=>setNm(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addM()}} placeholder="Lesgever toevoegen..." style={{...S.inp,flex:1}}/><datalist id="il">{inames.map(n=><option key={n} value={n}/>)}</datalist><button onClick={addM} style={S.btnP}>+</button></div>
         <label style={{...S.lbl,marginBottom:7}}>Vervangers</label>
         <div style={{display:'flex',flexWrap:'wrap',gap:5,marginBottom:7}}>{sf.substitutes.map((s,i)=><span key={i} style={{display:'flex',alignItems:'center',gap:3,padding:'3px 9px',borderRadius:20,fontSize:12,background:'#fff3e1',color:'#975b00',border:'1px dashed #ffbd59'}}>{s}<button onClick={()=>delSb(i)} style={{background:'none',border:'none',cursor:'pointer',color:'#975b00',fontSize:12,padding:0,marginLeft:2}}>×</button></span>)}</div>
