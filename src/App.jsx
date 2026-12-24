@@ -330,14 +330,14 @@ function weekTodo(sched,week,refs,conf,unlocked,holidays){
 // Laatste kolom met knoppen blijft rechts staan wanneer een tabel horizontaal schuift.
 const STK={position:'sticky',right:0,background:'inherit',boxShadow:'-8px 0 8px -8px rgba(15,33,51,0.25)'}
 const S={
-  inp:{padding:'7px 10px',border:`1.5px solid ${C.soft}`,borderRadius:8,fontSize:13,fontFamily:'inherit',background:C.white,color:C.ink},
+  inp:{padding:'7px 10px',border:`1.5px solid ${C.ink}`,borderRadius:8,fontSize:13,fontFamily:'inherit',background:C.white,color:C.ink},
   td:{padding:'8px 14px',color:C.ink,verticalAlign:'middle'},
-  th:{padding:'8px 14px',textAlign:'left',fontWeight:600,fontSize:12,color:C.deep},
+  th:{padding:'9px 14px',textAlign:'left',fontWeight:600,fontSize:12.5,color:C.white,background:C.deep},
   card:{background:C.white,borderRadius:16,padding:20,border:`1.5px solid ${C.deep}`,marginBottom:16},
   btnP:{background:C.deep,color:C.white,border:'none',borderRadius:12,padding:'8px 16px',fontSize:13,fontWeight:600,cursor:'pointer',fontFamily:'inherit'},
   btnS:{background:C.white,color:C.deep,border:`1.5px solid ${C.deep}`,borderRadius:12,padding:'7px 16px',fontSize:13,fontWeight:600,cursor:'pointer',fontFamily:'inherit'},
   btnSm:{background:C.tint,color:C.ink,border:'none',borderRadius:10,padding:'5px 10px',fontSize:12,fontWeight:600,cursor:'pointer',fontFamily:'inherit'},
-  lbl:{display:'block',fontSize:12,fontWeight:600,color:C.soft,marginBottom:4},
+  lbl:{display:'block',fontSize:12.5,fontWeight:600,color:C.ink,marginBottom:4},
 }
 
 const AC={
@@ -350,7 +350,7 @@ const AC={
   vervanger_ingevuld:{l:'Vervanger ingevuld',c:'#2b49a6',bg:'#edf1fd'},
   vervanger_dashboard:{l:'Vervanger via dashboard',c:'#2b49a6',bg:'#edf1fd'},
   uren_aangepast:{l:'Uren aangepast',c:'#975b00',bg:'#fff3e1'},
-  notitie_vervanging:{l:'Notitie vervanging',c:'#6b6359',bg:'#edf1fd'},
+  notitie_vervanging:{l:'Notitie vervanging',c:'#363029',bg:'#edf1fd'},
   comm_status:{l:'Comm. status gewijzigd',c:'#2b49a6',bg:'#edf1fd'},
   comm_bevestigd:{l:'Communicatie ✓',c:'#2b49a6',bg:'#edf1fd'},
   comm_heropend:{l:'Vervanging heropend',c:'#975b00',bg:'#fff3e1'},
@@ -528,7 +528,7 @@ class ErrorBoundary extends React.Component{
     return(<div role="alert" style={{background:'#fff',border:'1px solid #fca5a5',borderRadius:12,padding:'22px 24px',maxWidth:620,margin:'30px auto'}}>
       <h2 style={{fontSize:17,fontWeight:700,margin:'0 0 8px',color:'#991b1b'}}>Dit tabblad kan niet getoond worden</h2>
       <p style={{fontSize:13.5,color:'#363029',lineHeight:1.55,margin:'0 0 10px'}}>Er liep iets mis bij het opbouwen van dit scherm. Door deze fout is er niets gewijzigd of gewist. De andere tabbladen blijven werken.</p>
-      <p style={{fontSize:12,color:'#6b6359',margin:'0 0 16px',wordBreak:'break-word'}}>Technische melding: {String(this.state.err?.message||this.state.err)}</p>
+      <p style={{fontSize:12,color:'#363029',margin:'0 0 16px',wordBreak:'break-word'}}>Technische melding: {String(this.state.err?.message||this.state.err)}</p>
       <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
         <button onClick={()=>this.setState({err:null})} style={S.btnP}>Opnieuw proberen</button>
         <button onClick={()=>window.location.reload()} style={S.btnS}>Pagina herladen</button>
@@ -747,7 +747,7 @@ export default function App(){
           <div style={{background:'#fff',borderRadius:14,padding:32,width:'100%',maxWidth:380,boxShadow:'0 20px 60px rgba(0,0,0,0.3)',textAlign:'center'}}>
             <div style={{fontSize:34,marginBottom:10}}>🏊</div>
             <h2 style={{fontSize:20,fontWeight:700,color:'#363029',margin:'0 0 6px'}}>SwimPay</h2>
-            <p style={{fontSize:13,color:'#6b6359',margin:'0 0 20px'}}>Wie ben jij? Je naam wordt gebruikt in het logboek.</p>
+            <p style={{fontSize:13,color:'#363029',margin:'0 0 20px'}}>Wie ben jij? Je naam wordt gebruikt in het logboek.</p>
             <input autoFocus value={nameInput} onChange={e=>setNameInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')confirmName()}} placeholder="Jouw naam..." style={{...ii,padding:'10px 14px',fontSize:14,marginBottom:12,textAlign:'center'}}/>
             <button onClick={confirmName} disabled={!nameInput.trim()} style={{...S.btnP,width:'100%',padding:'10px',fontSize:14,opacity:nameInput.trim()?1:0.4}}>Doorgaan →</button>
           </div>
@@ -771,7 +771,7 @@ function LoadScreen({state,error,onRetry}){
     <div style={{display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',padding:'90px 20px',color:'#363029',textAlign:'center'}}>
       <div style={{fontSize:34,marginBottom:12}}>🏊</div>
       <div style={{fontSize:15,fontWeight:600}}>Gegevens laden…</div>
-      {slow&&<div style={{fontSize:12,color:'#6b6359',marginTop:8,maxWidth:380}}>Dit duurt langer dan normaal. Na 45 seconden zonder antwoord krijg je een foutmelding met meer uitleg.</div>}
+      {slow&&<div style={{fontSize:12,color:'#363029',marginTop:8,maxWidth:380}}>Dit duurt langer dan normaal. Na 45 seconden zonder antwoord krijg je een foutmelding met meer uitleg.</div>}
     </div>
   )
   return(
@@ -1417,14 +1417,14 @@ function Uren({inst,entries,sched,onSave,onLog}){
         <span style={{fontWeight:600,fontSize:14}}>{rows.length} invoer · <span style={{color:'#2b49a6'}}>{euro(tot)}</span></span>
         <input type="month" value={fm} onChange={e=>setFm(e.target.value)} style={{...S.inp,padding:'6px 10px'}}/>
       </div>
-      {rows.length===0?<p style={{textAlign:'center',color:'#6b6359',padding:'20px 0',fontSize:13}}>Geen uren.</p>:
+      {rows.length===0?<p style={{textAlign:'center',color:'#363029',padding:'20px 0',fontSize:13}}>Geen uren.</p>:
         <div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:12.5}}>
           <thead><tr style={{borderBottom:'2px solid #edf1fd'}}>{['Datum','Lesgever','Locatie','Type','Uren','Bedrag','Notitie',''].map(h=><th key={h} style={S.th}>{h}</th>)}</tr></thead>
           <tbody>{rows.map((e,i)=>{const ins=gi(e.instId);return(<tr key={e.id} style={{borderBottom:'1px solid #ffffff',background:i%2?'#ffffff':'#fff'}}>
             <td style={S.td}>{e.date}</td><td style={{...S.td,fontWeight:500}}>{ins?ins.name:'?'}</td><td style={S.td}>{e.loc}</td><td style={S.td}>{LL[e.lt]||e.lt}</td>
             <td style={{...S.td,fontWeight:600}}>{e.hours}u</td><td style={{...S.td,fontWeight:600,color:'#2b49a6'}}>{euro(amt(e))}</td>
-            <td style={{...S.td,color:'#6b6359',maxWidth:120,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{e.note||'—'}</td>
-            <td style={S.td}>{del===e.id?<span style={{display:'flex',gap:4}}><button onClick={()=>{onLog('uren_verwijderd',`${e.hours}u ${LL[e.lt]||e.lt} verwijderd voor ${gi(e.instId)?.name||'?'} @ ${e.loc} (${e.date})`);onSave(entries.filter(x=>x.id!==e.id));setDel(null)}} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>Ja</button><button onClick={()=>setDel(null)} style={S.btnSm}>Nee</button></span>:<button onClick={()=>setDel(e.id)} style={{background:'none',border:'none',cursor:'pointer',color:'#6b6359',fontSize:17,padding:'0 4px'}}>×</button>}</td>
+            <td style={{...S.td,color:'#363029',maxWidth:120,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{e.note||'—'}</td>
+            <td style={S.td}>{del===e.id?<span style={{display:'flex',gap:4}}><button onClick={()=>{onLog('uren_verwijderd',`${e.hours}u ${LL[e.lt]||e.lt} verwijderd voor ${gi(e.instId)?.name||'?'} @ ${e.loc} (${e.date})`);onSave(entries.filter(x=>x.id!==e.id));setDel(null)}} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>Ja</button><button onClick={()=>setDel(null)} style={S.btnSm}>Nee</button></span>:<button onClick={()=>setDel(e.id)} style={{background:'none',border:'none',cursor:'pointer',color:'#363029',fontSize:17,padding:'0 4px'}}>×</button>}</td>
           </tr>)})}
           </tbody>
         </table></div>
@@ -1694,7 +1694,7 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
   const futureN=me.filter(e=>e.date>today).length
   const DSH=['zo','ma','di','wo','do','vr','za']
   const dayOf=ds=>DSH[_pd(ds).getUTCDay()]
-  const thS={...S.th,background:C.tint,padding:'8px 14px',fontSize:12.5}
+  const thS={...S.th,padding:'8px 14px'}
   const thR={...thS,textAlign:'right'}
   const linkBtn={background:'none',border:'none',padding:0,cursor:'pointer',fontFamily:'inherit',fontSize:'inherit',fontWeight:600,color:C.deep,textDecoration:'underline'}
   const tbl={width:'100%',borderCollapse:'separate',borderSpacing:0,fontVariantNumeric:'tabular-nums'}
@@ -1709,7 +1709,7 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
         <button onClick={exportXL} style={{...S.btnP,height:38,padding:'0 16px',boxSizing:'border-box'}}>Excel downloaden</button>
       </div>
     </div>
-    {me.length===0?<div style={{...S.card,textAlign:'center',padding:'40px 0'}}><p style={{color:C.soft,fontWeight:600,margin:0}}>Geen uren voor {MNL[mo]} {yr}</p></div>
+    {me.length===0?<div style={{...S.card,textAlign:'center',padding:'40px 0'}}><p style={{color:C.ink,fontWeight:600,margin:0}}>Geen uren voor {MNL[mo]} {yr}</p></div>
     :<div>
       <div role="status" style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'8px 12px',padding:'8px 14px',borderRadius:16,background:C.tint,marginBottom:12,fontSize:13.5}}>
         {openLes.length>0?<>
@@ -1723,7 +1723,7 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
       <div role="group" aria-label="Filter" style={{display:'flex',flexWrap:'wrap',gap:6,marginBottom:10}}>
         {FILTERS.map(([k,label,test])=><button key={k} aria-pressed={filter===k} onClick={()=>setFilter(k)} style={{height:34,padding:'0 14px',borderRadius:999,border:`1.5px solid ${C.deep}`,background:filter===k?C.deep:C.white,color:filter===k?C.white:C.deep,fontSize:13,fontWeight:600,cursor:'pointer',fontFamily:'inherit'}}>{label}, {people.filter(test).length}</button>)}
       </div>
-      <div style={{overflowX:'auto'}}><div style={{minWidth:760,border:`1.5px solid ${C.line}`,borderRadius:16,overflow:'hidden'}}>
+      <div style={{overflowX:'auto'}}><div style={{minWidth:760,border:`1.5px solid ${C.deep}`,borderRadius:16,overflow:'hidden'}}>
       <table style={{...tbl,fontSize:14}}>
         <thead><tr>
           <th scope="col" style={{...thS,width:'30%',paddingLeft:32}}>Naam</th>
@@ -1733,7 +1733,7 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
           <th scope="col" style={{...thR,width:'16%'}}>Bedrag</th>
           <th scope="col" style={{...thS,width:'16%',paddingLeft:28}}>Betaling</th>
         </tr></thead>
-        <tbody>{shown.length===0&&<tr><td colSpan={6} style={{padding:'14px',color:C.soft,borderTop:`1px solid ${C.line}`}}>Niemand in deze selectie.</td></tr>}
+        <tbody>{shown.length===0&&<tr><td colSpan={6} style={{padding:'14px',color:C.ink,borderTop:`1px solid ${C.line}`}}>Niemand in deze selectie.</td></tr>}
         {shown.map(p=>{
           const open=!!expanded[p.i.id],paidNow=isPaid(p.i.id)
           const bt={borderTop:`1px solid ${C.line}`,background:open?C.tint:C.white}
@@ -1742,9 +1742,9 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
           return(<React.Fragment key={p.i.id}>
             <tr>
               <th scope="row" style={{...bt,textAlign:'left',padding:'2px 14px 2px 6px',fontWeight:500}}>
-                <button aria-expanded={open} onClick={()=>setExpanded(prev=>({...prev,[p.i.id]:!prev[p.i.id]}))} title={open?'Lesmomenten verbergen':'Lesmomenten tonen'} style={{display:'flex',alignItems:'center',gap:6,width:'100%',minHeight:32,padding:'0 6px',border:'none',borderRadius:8,background:'transparent',color:C.ink,fontSize:14,fontWeight:open?600:500,textAlign:'left',cursor:'pointer',fontFamily:'inherit'}}><IcoChev dir={open?'down':'right'}/><span>{p.i.name}</span></button>
+                <button aria-expanded={open} onClick={()=>setExpanded(prev=>({...prev,[p.i.id]:!prev[p.i.id]}))} title={open?'Lesmomenten verbergen':'Lesmomenten tonen'} style={{display:'flex',alignItems:'center',gap:6,width:'100%',minHeight:32,padding:'0 6px',border:'none',borderRadius:8,background:'transparent',color:C.ink,fontSize:14,fontWeight:600,textAlign:'left',cursor:'pointer',fontFamily:'inherit'}}><IcoChev dir={open?'down':'right'}/><span>{p.i.name}</span></button>
               </th>
-              <td style={{...bt,padding:'2px 14px',color:C.soft}}>{p.i.status==='zelfstandige'?'Zelfstandige':p.i.status==='vrijwilliger'?'Vrijwilliger':(p.i.status||'')}</td>
+              <td style={{...bt,padding:'2px 14px',color:C.ink}}>{p.i.status==='zelfstandige'?'Zelfstandige':p.i.status==='vrijwilliger'?'Vrijwilliger':(p.i.status||'')}</td>
               <td style={{...bt,padding:'2px 14px',textAlign:'right'}}>{p.n}</td>
               <td style={{...bt,padding:'2px 14px',textAlign:'right'}}>{fmtH(p.h)}</td>
               <td style={{...bt,padding:'2px 14px',textAlign:'right',fontWeight:600,whiteSpace:'nowrap'}}>{euro(p.tot)}</td>
@@ -1755,17 +1755,17 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
                 <div style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:'4px 18px',fontSize:13,padding:'2px 0 6px'}}>
                   {types.map(t=><span key={t} style={{display:'inline-flex',alignItems:'center',gap:6,whiteSpace:'nowrap'}}><Dot type={t} size={10}/><b style={{fontWeight:600}}>{LL[t]||t}</b> {fmtH(p.s[t].h)} u × € {String(parseFloat(p.i.rates?.[t])||0).replace('.',',')} = {euro(p.s[t].a)}</span>)}
                   <span style={{flex:1}}/>
-                  <span style={{color:C.soft}}>{p.n} {p.n===1?'lesmoment':'lesmomenten'} op {nLoc} {nLoc===1?'locatie':'locaties'}</span>
+                  <span style={{color:C.ink}}>{p.n} {p.n===1?'lesmoment':'lesmomenten'} op {nLoc} {nLoc===1?'locatie':'locaties'}</span>
                 </div>
                 <table style={{...tbl,fontSize:13}}>
-                  <thead><tr>{[['Datum','14%','left'],['Locatie','22%','left'],['Lestype','20%','left'],['Uren','8%','right'],['Bedrag','12%','right'],['Notitie','24%','left']].map(([h,w,al])=><th key={h} scope="col" style={{width:w,textAlign:al,padding:h==='Notitie'?'4px 0 4px 16px':'4px 8px 4px 0',fontSize:12,fontWeight:600,color:C.soft,borderBottom:`1px solid ${C.line}`}}>{h}</th>)}</tr></thead>
+                  <thead><tr>{[['Datum','14%','left'],['Locatie','22%','left'],['Lestype','20%','left'],['Uren','8%','right'],['Bedrag','12%','right'],['Notitie','24%','left']].map(([h,w,al])=><th key={h} scope="col" style={{width:w,textAlign:al,padding:h==='Notitie'?'4px 0 4px 16px':'4px 8px 4px 0',fontSize:12,fontWeight:600,color:C.ink,borderBottom:`1px solid ${C.line}`}}>{h}</th>)}</tr></thead>
                   <tbody>{p.my.map(e=><tr key={e.id}>
                     <th scope="row" style={{textAlign:'left',padding:'3px 8px 3px 0',fontWeight:500,whiteSpace:'nowrap',borderBottom:`1px solid ${C.tint}`}}>{dayOf(e.date)} {fmtShort(e.date)}</th>
                     <td style={{padding:'3px 8px 3px 0',borderBottom:`1px solid ${C.tint}`}}>{e.loc}</td>
                     <td style={{padding:'3px 8px 3px 0',borderBottom:`1px solid ${C.tint}`}}><span style={{display:'inline-flex',alignItems:'center',gap:6,whiteSpace:'nowrap'}}><Dot type={e.lt} size={9}/>{LL[e.lt]||e.lt}</span></td>
                     <td style={{padding:'3px 8px 3px 0',textAlign:'right',borderBottom:`1px solid ${C.tint}`}}>{fmtH(e.hours)}</td>
                     <td style={{padding:'3px 8px 3px 0',textAlign:'right',whiteSpace:'nowrap',borderBottom:`1px solid ${C.tint}`}}>{euro(amtOf(p.i.rates?.[e.lt],e.hours))}</td>
-                    <td style={{padding:'3px 0 3px 16px',color:C.soft,borderBottom:`1px solid ${C.tint}`}}>{e.note||(e._sessRef?'':'Manueel ingevoerd')}</td>
+                    <td style={{padding:'3px 0 3px 16px',color:C.ink,borderBottom:`1px solid ${C.tint}`}}>{e.note||(e._sessRef?'':'Manueel ingevoerd')}</td>
                   </tr>)}</tbody>
                 </table>
               </div>
@@ -1774,11 +1774,11 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
         })}</tbody>
         <tfoot><tr>
           <th scope="row" style={{textAlign:'left',padding:'9px 14px 9px 32px',fontWeight:600,borderTop:`1.5px solid ${C.line}`}}>Totaal {MNL[mo].toLowerCase()}</th>
-          <td style={{padding:'9px 14px',color:C.soft,borderTop:`1.5px solid ${C.line}`}}>{shown.length} {shown.length===1?'lesgever':'lesgevers'}</td>
+          <td style={{padding:'9px 14px',color:C.ink,borderTop:`1.5px solid ${C.line}`}}>{shown.length} {shown.length===1?'lesgever':'lesgevers'}</td>
           <td style={{padding:'9px 14px',textAlign:'right',fontWeight:600,borderTop:`1.5px solid ${C.line}`}}>{shown.reduce((t,p)=>t+p.n,0)}</td>
           <td style={{padding:'9px 14px',textAlign:'right',fontWeight:600,borderTop:`1.5px solid ${C.line}`}}>{fmtH(shown.reduce((t,p)=>t+p.h,0))}</td>
           <td style={{padding:'9px 14px',textAlign:'right',fontWeight:600,whiteSpace:'nowrap',borderTop:`1.5px solid ${C.line}`}}>{euro(r2(shown.reduce((t,p)=>t+p.tot,0)))}</td>
-          <td style={{padding:'9px 14px 9px 28px',color:C.soft,whiteSpace:'nowrap',borderTop:`1.5px solid ${C.line}`}}>{shown.filter(p=>isPaid(p.i.id)).length} betaald</td>
+          <td style={{padding:'9px 14px 9px 28px',color:C.ink,whiteSpace:'nowrap',borderTop:`1.5px solid ${C.line}`}}>{shown.filter(p=>isPaid(p.i.id)).length} betaald</td>
         </tr></tfoot>
       </table>
       </div></div>
@@ -1787,7 +1787,7 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
       <div role="dialog" aria-modal="true" aria-labelledby="hb-titel" style={{width:720,maxWidth:'100%',maxHeight:'88vh',overflowY:'auto',background:C.white,borderRadius:28,padding:'26px 28px 22px',boxSizing:'border-box'}}>
         <h2 id="hb-titel" style={{margin:'0 0 8px',fontSize:24,lineHeight:1.15,fontWeight:600,color:C.deep}}>Herbereken {MNL[mo].toLowerCase()} {yr}</h2>
         <p style={{margin:'0 0 16px',fontSize:15,lineHeight:1.5}}>Van de {dlg.total} bevestigde lessen {dlg.changed===1?'verandert er':'veranderen er'} <b style={{fontWeight:600}}>{dlg.changed}</b>. Wat je zelf hebt ingevoerd bij Uren invoeren blijft zoals het is.</p>
-        {dlg.diffs.length>0?<div style={{border:`1.5px solid ${C.line}`,borderRadius:16,overflow:'hidden'}}><table style={{...tbl,fontSize:14.5}}>
+        {dlg.diffs.length>0?<div style={{border:`1.5px solid ${C.deep}`,borderRadius:16,overflow:'hidden'}}><table style={{...tbl,fontSize:14.5}}>
           <thead><tr><th scope="col" style={{...thS,width:'34%'}}>Lesgever</th><th scope="col" style={{...thR,width:'20%'}}>Nu</th><th scope="col" style={{...thR,width:'24%',whiteSpace:'nowrap'}}>Na herberekening</th><th scope="col" style={{...thR,width:'22%'}}>Verschil</th></tr></thead>
           <tbody>{dlg.diffs.map((d,k)=><tr key={k}>
             <th scope="row" style={{textAlign:'left',padding:'8px 14px',fontWeight:500,borderTop:`1px solid ${C.line}`}}>{d.name}</th>
@@ -1804,7 +1804,7 @@ function Maand({inst,entries,paid,sched,att,conf,unlocked,holidays,onGoto,onSave
         </table></div>
         :<p style={{margin:0,fontSize:14,padding:'12px 16px',borderRadius:16,background:C.tint}}>Geen enkel persoonstotaal verandert. Er wijzigen wel details, bijvoorbeeld een vervanger of een notitie.</p>}
         {dlg.warnings.length>0&&<div style={{marginTop:12,padding:'10px 16px',borderRadius:16,background:'#fff3e1',fontSize:13.5,lineHeight:1.5}}><b style={{fontWeight:600}}>Overgeslagen: deze namen staan niet in Lesgevers. Voeg ze eerst toe.</b>{dlg.warnings.map((w,k)=><div key={k}>{w}</div>)}</div>}
-        {dlg.orphans>0&&<p style={{margin:'12px 0 0',fontSize:13.5,color:C.soft}}>{dlg.orphans} bevestigde {dlg.orphans===1?'les staat':'lessen staan'} niet meer in de planning en {dlg.orphans===1?'blijft':'blijven'} ongewijzigd.</p>}
+        {dlg.orphans>0&&<p style={{margin:'12px 0 0',fontSize:13.5,color:C.ink}}>{dlg.orphans} bevestigde {dlg.orphans===1?'les staat':'lessen staan'} niet meer in de planning en {dlg.orphans===1?'blijft':'blijven'} ongewijzigd.</p>}
         <div style={{display:'flex',flexWrap:'wrap',justifyContent:'flex-end',gap:10,marginTop:20}}>
           <button autoFocus onClick={()=>closeDlg(false)} style={{...S.btnS,minHeight:44,padding:'0 20px',fontSize:14.5}}>Niets wijzigen</button>
           <button onClick={()=>closeDlg(true)} style={{...S.btnP,minHeight:44,padding:'0 20px',fontSize:14.5}}>{dlg.changed} {dlg.changed===1?'les':'lessen'} bijwerken</button>
@@ -1872,9 +1872,9 @@ function Notities({sched,att,inst,notes,onSaveNotes,onLog}){
         {k:'vervanging',l:`Vervangingsnotities`,cnt:subNotes.length},
         {k:'manueel',l:'Manuele notities',cnt:notes.length}
       ].map(t=>(
-        <button key={t.k} onClick={()=>setSubTab(t.k)} style={{padding:'9px 20px',border:'none',cursor:'pointer',fontSize:13,fontWeight:600,fontFamily:'inherit',background:subTab===t.k?'#2b49a6':'transparent',color:subTab===t.k?'#b5f0f0':'#6b6359',display:'flex',alignItems:'center',gap:7,transition:'all 0.15s'}}>
+        <button key={t.k} onClick={()=>setSubTab(t.k)} style={{padding:'9px 20px',border:'none',cursor:'pointer',fontSize:13,fontWeight:600,fontFamily:'inherit',background:subTab===t.k?'#2b49a6':'transparent',color:subTab===t.k?'#b5f0f0':'#363029',display:'flex',alignItems:'center',gap:7,transition:'all 0.15s'}}>
           {t.l}
-          <span style={{padding:'1px 7px',borderRadius:20,fontSize:11,fontWeight:700,background:subTab===t.k?'rgba(45,212,191,0.2)':'#edf1fd',color:subTab===t.k?'#b5f0f0':'#6b6359'}}>{t.cnt}</span>
+          <span style={{padding:'1px 7px',borderRadius:20,fontSize:11,fontWeight:700,background:subTab===t.k?'rgba(45,212,191,0.2)':'#edf1fd',color:subTab===t.k?'#b5f0f0':'#363029'}}>{t.cnt}</span>
         </button>
       ))}
     </div>
@@ -1894,10 +1894,10 @@ function Notities({sched,att,inst,notes,onSaveNotes,onLog}){
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:12}}>
           <div style={{width:4,height:18,background:'#975b00',borderRadius:2}}/>
           <h3 style={{fontSize:14,fontWeight:700,margin:0}}>Notities uit Overzicht lessen</h3>
-          <span style={{fontSize:12,color:'#6b6359'}}>{filteredSub.length} notities</span>
+          <span style={{fontSize:12,color:'#363029'}}>{filteredSub.length} notities</span>
         </div>
         {filteredSub.length===0
-          ?<p style={{color:'#6b6359',fontSize:13,textAlign:'center',padding:'20px 0'}}>
+          ?<p style={{color:'#363029',fontSize:13,textAlign:'center',padding:'20px 0'}}>
               {subNotes.length===0?'Nog geen vervangingsnotities. Voeg een notitie toe bij een afwezigheid in Overzicht lessen.':'Geen notities voor de geselecteerde filters.'}
             </p>
           :<div style={{display:'flex',flexDirection:'column',gap:8}}>
@@ -1908,11 +1908,11 @@ function Notities({sched,att,inst,notes,onSaveNotes,onLog}){
                     <span style={{padding:'1px 7px',borderRadius:20,fontSize:11,fontWeight:600,background:'#fff3e1',color:'#975b00'}}>Vervanging</span>
                     <span style={{fontSize:13,fontWeight:700,color:'#363029'}}>{n.instName}</span>
                     {n.memberRole&&n.memberRole!=='lesgever'&&<span style={{fontSize:11,padding:'1px 6px',borderRadius:20,background:RC[n.memberRole]?.[0]||'#edf1fd',color:RC[n.memberRole]?.[1]||'#363029',fontWeight:600}}>{n.memberRole}</span>}
-                    <span style={{fontSize:12,color:'#6b6359'}}>· {n.locName}</span>
+                    <span style={{fontSize:12,color:'#363029'}}>· {n.locName}</span>
                     <TypeBadge type={n.type}/>
                     {n.sub&&<span style={{fontSize:12,color:'#363029'}}>→ vervanger: <b>{n.sub}</b></span>}
                   </div>
-                  <span style={{fontSize:11,color:'#6b6359',whiteSpace:'nowrap'}}>{fmtDate(n.date)} ({n.dag})</span>
+                  <span style={{fontSize:11,color:'#363029',whiteSpace:'nowrap'}}>{fmtDate(n.date)} ({n.dag})</span>
                 </div>
                 <p style={{margin:0,fontSize:13,color:'#363029',lineHeight:1.5}}>{n.text}</p>
               </div>
@@ -1946,25 +1946,25 @@ function Notities({sched,att,inst,notes,onSaveNotes,onLog}){
         <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:12}}>
           <div style={{width:4,height:18,background:'#b5f0f0',borderRadius:2}}/>
           <h3 style={{fontSize:14,fontWeight:700,margin:0}}>Manuele notities</h3>
-          <span style={{fontSize:12,color:'#6b6359'}}>{filteredMan.length} notities</span>
+          <span style={{fontSize:12,color:'#363029'}}>{filteredMan.length} notities</span>
         </div>
         {filteredMan.length===0
-          ?<p style={{color:'#6b6359',fontSize:13,textAlign:'center',padding:'20px 0'}}>Geen manuele notities gevonden.</p>
+          ?<p style={{color:'#363029',fontSize:13,textAlign:'center',padding:'20px 0'}}>Geen manuele notities gevonden.</p>
           :<div style={{display:'flex',flexDirection:'column',gap:8}}>
             {filteredMan.map((n,i)=>(
               <div key={n.id} style={{borderRadius:10,border:'1px solid #e6e1d6',padding:'12px 16px',background:'#fff',borderLeft:'3px solid #b5f0f0'}}>
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:6}}>
                   <div style={{display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
                     <span style={{fontSize:13,fontWeight:700,color:'#363029'}}>{n.instName||'Algemeen'}</span>
-                    {n.locName&&n.locName!=='Algemeen'&&<span style={{fontSize:12,color:'#6b6359'}}>· {n.locName}</span>}
-                    <span style={{fontSize:11,color:'#6b6359'}}>{fmtDate(n.date)}</span>
+                    {n.locName&&n.locName!=='Algemeen'&&<span style={{fontSize:12,color:'#363029'}}>· {n.locName}</span>}
+                    <span style={{fontSize:11,color:'#363029'}}>{fmtDate(n.date)}</span>
                   </div>
                   {del===n.id
                     ?<span style={{display:'flex',gap:4}}>
                         <button onClick={()=>{onLog('notitie_verwijderd',`Manuele notitie verwijderd${n.instName?' voor '+n.instName:''} @ ${n.locName||'Algemeen'}`);onSaveNotes(notes.filter(x=>x.id!==n.id));setDel(null)}} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>Ja</button>
                         <button onClick={()=>setDel(null)} style={S.btnSm}>Nee</button>
                       </span>
-                    :<button onClick={()=>setDel(n.id)} style={{background:'none',border:'none',cursor:'pointer',color:'#6b6359',fontSize:16,padding:'0 4px'}}>×</button>
+                    :<button onClick={()=>setDel(n.id)} style={{background:'none',border:'none',cursor:'pointer',color:'#363029',fontSize:16,padding:'0 4px'}}>×</button>
                   }
                 </div>
                 <p style={{margin:0,fontSize:13,color:'#363029',lineHeight:1.5}}>{n.text}</p>
@@ -1996,17 +1996,17 @@ function Lesgevers({inst,onSave,onLog}){
       <select value={fst} onChange={e=>setFst(e.target.value)} style={{...ii,width:'auto',padding:'8px 12px'}}><option value="all">Alle</option><option value="zelfstandige">Zelfstandigen</option><option value="vrijwilliger">Vrijwilligers</option></select>
     </div>
     <div style={{...S.card,padding:0,overflow:'hidden'}}><div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:12.5}}>
-      <thead><tr style={{background:'#ffffff',borderBottom:'1px solid #e6e1d6'}}>{['Naam','Statuut','Kids','Volwas','Coord','Redder','Onthaal','Toez.','H.C.NB','H.C.B','IBAN','E-mail',''].map(h=><th key={h} style={h===''?{...S.th,...STK}:S.th}>{h}</th>)}</tr></thead>
+      <thead><tr style={{background:'#2b49a6'}}>{['Naam','Statuut','Kids','Volwas','Coord','Redder','Onthaal','Toez.','H.C.NB','H.C.B','IBAN','E-mail',''].map(h=><th key={h} style={h===''?{...S.th,...STK}:S.th}>{h}</th>)}</tr></thead>
       <tbody>{list.map((i,idx)=>(<tr key={i.id} style={{borderBottom:'1px solid #ffffff',background:idx%2?'#ffffff':'#fff'}}>
         <td style={{...S.td,fontWeight:600}}>{i.name}</td><td style={S.td}><SBadge s={i.status}/></td>
         {['kids','volwassenen','coordinator','redder','onthaalmedewerker','toezichter','hulp_coordinator_np','hulp_coordinator_p'].map(t=><td key={t} style={{...S.td,color:i.rates[t]?'#363029':'#e6e1d6',padding:'8px 10px'}}>{i.rates[t]?'€'+i.rates[t]:'—'}</td>)}
-        <td style={{...S.td,fontFamily:'monospace',fontSize:10,color:'#6b6359',whiteSpace:'nowrap'}}>{i.iban||'—'}</td>
-        <td style={{...S.td,fontSize:12,color:'#6b6359'}}>{i.email||'—'}</td>
+        <td style={{...S.td,fontFamily:'monospace',fontSize:10,color:'#363029',whiteSpace:'nowrap'}}>{i.iban||'—'}</td>
+        <td style={{...S.td,fontSize:12,color:'#363029'}}>{i.email||'—'}</td>
         <td style={{...S.td,whiteSpace:'nowrap',...STK}}><button onClick={()=>openEdit(i)} style={{...S.btnSm,marginRight:5}}>✏</button>
-          {del===i.id?<span style={{display:'inline-flex',gap:4}}><button onClick={()=>{onLog('lesgever_verwijderd',`Lesgever verwijderd: ${i.name}`);onSave(inst.filter(x=>x.id!==i.id));setDel(null)}} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>Ja</button><button onClick={()=>setDel(null)} style={S.btnSm}>Nee</button></span>:<button onClick={()=>setDel(i.id)} style={{background:'none',border:'none',cursor:'pointer',color:'#6b6359',fontSize:17,padding:'0 4px'}}>×</button>}
+          {del===i.id?<span style={{display:'inline-flex',gap:4}}><button onClick={()=>{onLog('lesgever_verwijderd',`Lesgever verwijderd: ${i.name}`);onSave(inst.filter(x=>x.id!==i.id));setDel(null)}} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>Ja</button><button onClick={()=>setDel(null)} style={S.btnSm}>Nee</button></span>:<button onClick={()=>setDel(i.id)} style={{background:'none',border:'none',cursor:'pointer',color:'#363029',fontSize:17,padding:'0 4px'}}>×</button>}
         </td>
       </tr>))}</tbody>
-    </table></div>{list.length===0&&<p style={{textAlign:'center',padding:24,color:'#6b6359',fontSize:13}}>Geen resultaten.</p>}</div>
+    </table></div>{list.length===0&&<p style={{textAlign:'center',padding:24,color:'#363029',fontSize:13}}>Geen resultaten.</p>}</div>
     {modal&&f&&<div style={{position:'fixed',inset:0,background:'rgba(10,20,35,0.7)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:999,padding:20}}>
       <div style={{background:'#fff',borderRadius:14,padding:24,width:'100%',maxWidth:520,maxHeight:'88vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,0.25)'}}>
         <h3 style={{fontSize:16,fontWeight:700,margin:'0 0 14px'}}>{eid?'Bewerken':'Nieuwe lesgever'}</h3>
@@ -2020,7 +2020,7 @@ function Lesgevers({inst,onSave,onLog}){
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:10,marginBottom:12}}>
           {LT.map(t=><div key={t}><label style={{...S.lbl,fontSize:9}}>{LL[t]}</label><input type="number" step="0.5" min="0" value={f.rates[t]||0} onWheel={e=>e.target.blur()} onChange={e=>setF(p=>({...p,rates:{...p.rates,[t]:parseFloat(e.target.value)||0}}))} style={ii}/></div>)}
         </div>
-        <div style={{background:'#ffffff',borderRadius:8,padding:'7px 12px',marginBottom:12,fontSize:12,color:'#6b6359'}}>Standaard: Toezichter €14/u · Redder €20/u · Hulp coörd. betalend: €10 (ZST) / €12,50 (VW)</div>
+        <div style={{background:'#ffffff',borderRadius:8,padding:'7px 12px',marginBottom:12,fontSize:12,color:'#363029'}}>Standaard: Toezichter €14/u · Redder €20/u · Hulp coörd. betalend: €10 (ZST) / €12,50 (VW)</div>
         <div style={{display:'flex',gap:10,justifyContent:'flex-end'}}><button onClick={()=>setModal(false)} style={S.btnS}>Annuleren</button><button onClick={save} style={S.btnP}>Opslaan</button></div>
       </div>
     </div>}
@@ -2051,12 +2051,12 @@ function Logboek({log,username,onChangeUser}){
       <div>
         <Title t="Logboek" s="Overzicht van alle acties in de app."/>
         <div style={{display:'flex',alignItems:'center',gap:8,marginTop:-8}}>
-          <span style={{fontSize:13,color:'#6b6359'}}>Ingelogd als:</span>
+          <span style={{fontSize:13,color:'#363029'}}>Ingelogd als:</span>
           <span style={{fontWeight:700,color:'#363029',fontSize:13}}>{username}</span>
           <button onClick={onChangeUser} style={{...S.btnSm,fontSize:11,padding:'3px 8px'}}>Wijzigen</button>
         </div>
       </div>
-      <div style={{fontSize:13,color:'#6b6359',background:'#ffffff',padding:'6px 12px',borderRadius:8}}>
+      <div style={{fontSize:13,color:'#363029',background:'#ffffff',padding:'6px 12px',borderRadius:8}}>
         {filtered.length} van {log.length} acties
       </div>
     </div>
@@ -2077,8 +2077,8 @@ function Logboek({log,username,onChangeUser}){
     {log.length===0
       ?<div style={{...S.card,textAlign:'center',padding:'40px 0'}}>
           <div style={{fontSize:28,marginBottom:8}}>📋</div>
-          <p style={{color:'#6b6359',fontWeight:600,margin:0}}>Nog geen acties geregistreerd.</p>
-          <p style={{color:'#6b6359',fontSize:13,marginTop:4}}>Acties worden automatisch bijgehouden zodra je de app gebruikt.</p>
+          <p style={{color:'#363029',fontWeight:600,margin:0}}>Nog geen acties geregistreerd.</p>
+          <p style={{color:'#363029',fontSize:13,marginTop:4}}>Acties worden automatisch bijgehouden zodra je de app gebruikt.</p>
         </div>
       :<div style={{...S.card,padding:0,overflow:'hidden'}}>
         <div style={{overflowX:'auto'}}>
@@ -2092,12 +2092,12 @@ function Logboek({log,username,onChangeUser}){
             </thead>
             <tbody>
               {filtered.length===0
-                ?<tr><td colSpan={4} style={{...S.td,textAlign:'center',color:'#6b6359',padding:'24px'}}>Geen acties voor de geselecteerde filters.</td></tr>
+                ?<tr><td colSpan={4} style={{...S.td,textAlign:'center',color:'#363029',padding:'24px'}}>Geen acties voor de geselecteerde filters.</td></tr>
                 :filtered.map((e,i)=>{
                   const cfg=AC[e.action]||{l:e.action,c:'#363029',bg:'#edf1fd'}
                   return(
                     <tr key={e.id} style={{borderBottom:'1px solid #edf1fd',background:i%2?'#ffffff':'#fff'}}>
-                      <td style={{...S.td,whiteSpace:'nowrap',color:'#6b6359',fontSize:12}}>{fmt(e.timestamp)}</td>
+                      <td style={{...S.td,whiteSpace:'nowrap',color:'#363029',fontSize:12}}>{fmt(e.timestamp)}</td>
                       <td style={{...S.td,fontWeight:600}}>
                         <span style={{padding:'3px 9px',borderRadius:20,fontSize:12,background:'#edf1fd',color:'#363029',fontWeight:600}}>{e.user}</span>
                       </td>
