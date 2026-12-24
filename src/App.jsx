@@ -34,6 +34,54 @@ const fmtTimeBE=t=>new Date(t).toLocaleTimeString('nl-BE',{hour:'2-digit',minute
 function getDayDate(mon,dag){return addDays(mon,DAY_IDX[dag]||0)}
 function fmtShort(ds){return _pd(ds).toLocaleDateString('nl-BE',{day:'numeric',month:'short',timeZone:'UTC'})}
 function fmtDate(ds){return _pd(ds).toLocaleDateString('nl-BE',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})}
+
+// ── Schoolvakanties en feestdagen ────────────────────────────────────────────
+// Tijdens de Vlaamse schoolvakanties zijn er geen zwemlessen. De app toont dat
+// (banner boven de week, label op de lesdag) en vraagt dan geen opvolging, maar
+// rekent er NERGENS mee: uren ingeven en bevestigen blijft altijd mogelijk, en
+// Herbereken, Datumcontrole en het Maandoverzicht kijken niet naar deze lijst.
+// type 'vakantie' = schoolvakantie (geen les) · 'feestdag' = losse dag (les loopt
+// gewoon door, enkel een subtiele melding op de lesdag).
+// De lijst is aanpasbaar in de app (⚙ Planning bewerken → 🏖 Vakanties) en wordt
+// dan bewaard onder 'sw_holidays'; zolang die rij niet bestaat geldt deze standaard.
+const _H=(name,from,to,type='vakantie')=>({id:`std_${type[0]}_${from}`,name,from,to:to||from,type})
+const DEFAULT_HOLIDAYS=[
+  _H('Herfstvakantie','2026-11-02','2026-11-08'),
+  _H('Wapenstilstand','2026-11-11',null,'feestdag'),
+  _H('Kerstvakantie','2026-12-21','2027-01-03'),
+  _H('Krokusvakantie','2027-02-08','2027-02-14'),
+  _H('Paasvakantie','2027-03-29','2027-04-11'),
+  _H('Dag van de Arbeid','2027-05-01',null,'feestdag'),
+  _H('Hemelvaart','2027-05-06',null,'feestdag'),
+  _H('Brugdag Hemelvaart','2027-05-07',null,'feestdag'),
+  _H('Pinkstermaandag','2027-05-17',null,'feestdag'),
+  _H('Zomervakantie','2027-07-01','2027-08-31'),
+  _H('Herfstvakantie','2027-11-01','2027-11-07'),
+  _H('Wapenstilstand','2027-11-11',null,'feestdag'),
+  _H('Kerstvakantie','2027-12-27','2028-01-09'),
+  _H('Krokusvakantie','2028-02-28','2028-03-05'),
+  _H('Paasvakantie','2028-04-03','2028-04-16'),
+  _H('Paasmaandag','2028-04-17',null,'feestdag'),
+  _H('Dag van de Arbeid','2028-05-01',null,'feestdag'),
+  _H('Hemelvaart','2028-05-25',null,'feestdag'),
+  _H('Brugdag Hemelvaart','2028-05-26',null,'feestdag'),
+  _H('Pinkstermaandag','2028-06-05',null,'feestdag'),
+  _H('Zomervakantie','2028-07-01','2028-08-31'),
+]
+const _isYMD=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'')&&_fd(_pd(s))===s
+// Maakt van opgeslagen data (of rommel) altijd een nette, gesorteerde lijst; ongeldige rijen vallen weg
+const normHolidays=raw=>{
+  const items=Array.isArray(raw)?raw:(Array.isArray(raw?.items)?raw.items:[])
+  return items.filter(h=>h&&_isYMD(h.from)&&_isYMD(h.to)&&h.from<=h.to)
+    .map(h=>({id:String(h.id||`h_${h.type==='feestdag'?'f':'v'}_${h.from}_${h.to}`),name:String(h.name||'').trim()||(h.type==='feestdag'?'Feestdag':'Vakantie'),from:h.from,to:h.to,type:h.type==='feestdag'?'feestdag':'vakantie'}))
+    .sort((a,b)=>a.from.localeCompare(b.from)||a.to.localeCompare(b.to))
+}
+const holidayOn=(hs,date,type)=>(hs||[]).find(h=>h.type===type&&h.from<=date&&date<=h.to)||null
+const vacationOn=(hs,date)=>holidayOn(hs,date,'vakantie')
+const feestdagOn=(hs,date)=>holidayOn(hs,date,'feestdag')
+// Schoolvakanties die (deels) in de week van maandag `week` vallen
+const vacationsInWeek=(hs,week)=>{const end=addDays(week,6);return(hs||[]).filter(h=>h.type==='vakantie'&&h.from<=end&&h.to>=week)}
+const fmtRange=h=>h.from===h.to?fmtShort(h.from):`${fmtShort(h.from)} – ${fmtShort(h.to)}`
 function parseDuur(s){if(!s)return 2;const m=s.match(/(\d+)u(\d+)?/);if(!m)return 2;return parseInt(m[1])+(m[2]?parseInt(m[2])/60:0)}
 // Structureel standaarduur per persoon binnen een sessie (uit het planningssjabloon).
 // Ingevuld en geldig → dat aantal uren; anders de sessieduur. Dit veld leeft op het
@@ -249,6 +297,7 @@ const AC={
   datumcontrole:{l:'Datumcontrole',c:'#0891b2',bg:'#cffafe'},
   locatie_toegevoegd:{l:'Locatie toegevoegd',c:'#4f46e5',bg:'#e0e7ff'},
   locatie_hernoemd:{l:'Locatie hernoemd',c:'#4f46e5',bg:'#e0e7ff'},
+  vakanties_gewijzigd:{l:'Vakanties gewijzigd',c:'#0369a1',bg:'#e0f2fe'},
 }
 
 const ii={...S.inp,width:'100%',padding:'8px 10px',boxSizing:'border-box'}
@@ -269,7 +318,7 @@ const _isSelfEcho=(k,valueString)=>(_selfWrites[k]||[]).some(x=>x.s===valueStrin
 // de ingebouwde standaardwaarden.
 let _canWrite=false
 let _onSaveError=null  // door App gezet: toont een melding als opslaan mislukt
-const _KEY_LABEL={sw_log:'logboek',sw_sched:'planning',sw_att:'aanwezigheden/uren',sw_ent:'prestaties',sw_inst:'lesgevers',sw_comm:'communicatie',sw_notes:'notities',sw_paid:'betalingen',sw_unlocked:'ontgrendelde sessies',sw_conf:'bevestigde sessies'}
+const _KEY_LABEL={sw_log:'logboek',sw_sched:'planning',sw_att:'aanwezigheden/uren',sw_ent:'prestaties',sw_inst:'lesgevers',sw_comm:'communicatie',sw_notes:'notities',sw_paid:'betalingen',sw_unlocked:'ontgrendelde sessies',sw_conf:'bevestigde sessies',sw_holidays:'vakanties'}
 const _reportSaveError=(k,e)=>{console.error('Opslaan mislukt:',k,e);if(_onSaveError)_onSaveError({what:_KEY_LABEL[k]||k,msg:e?.message||String(e)})}
 const _flushKey=k=>{const p=_pending[k];if(!p)return Promise.resolve();clearTimeout(p.timer);delete _pending[k];if(!_canWrite)return Promise.resolve();_recordSelf(k,p.data);return dbSet(k,p.data).catch(e=>_reportSaveError(k,e))}
 const _flushAll=()=>{Object.keys(_pending).forEach(k=>_flushKey(k))}
@@ -297,6 +346,7 @@ export default function App(){
   const [username,setUsername]=useState('')
   const [nameInput,setNameInput]=useState('')
   const [conf,setConf]=useState([])
+  const [holidays,setHolidays]=useState(DEFAULT_HOLIDAYS) // standaardlijst tot er een eigen lijst opgeslagen is
   const [loadState,setLoadState]=useState('loading') // 'loading' | 'ok' | 'error'
   const [loadErr,setLoadErr]=useState('')
   const [saveErr,setSaveErr]=useState('')
@@ -309,7 +359,7 @@ export default function App(){
     setSyncing(true)
     if(initial){setLoadState('loading');setLoadErr('')}
     try{
-      const[i,e,sc,a,c,n,p,u,lg,cf]=await Promise.all([dbGet('sw_inst'),dbGet('sw_ent'),dbGet('sw_sched'),dbGet('sw_att'),dbGet('sw_comm'),dbGet('sw_notes'),dbGet('sw_paid'),dbGet('sw_unlocked'),dbGet('sw_log'),dbGet('sw_conf')])
+      const[i,e,sc,a,c,n,p,u,lg,cf,hol]=await Promise.all([dbGet('sw_inst'),dbGet('sw_ent'),dbGet('sw_sched'),dbGet('sw_att'),dbGet('sw_comm'),dbGet('sw_notes'),dbGet('sw_paid'),dbGet('sw_unlocked'),dbGet('sw_log'),dbGet('sw_conf'),dbGet('sw_holidays')])
       // Planning ontbreekt terwijl er wél andere gegevens zijn → verdacht (bv. rij onzichtbaar
       // door rechten). Dan NIET stilletjes de standaardplanning aanmaken.
       const freshDb=!sc&&!i&&!e
@@ -321,6 +371,7 @@ export default function App(){
       if(c)setComm(c);if(n)setNotes(n);if(p)setPaid(p);if(u)setUnlocked(u)
       if(lg)setLog(lg)
       if(cf)setConf(cf)
+      if(hol)setHolidays(normHolidays(hol)) // rij bestaat nog niet → standaardlijst blijft gelden (er wordt niets aangemaakt)
       let schedWrite=null
       if(sc){const m=migrateSchedData(sc);setSched(m);if(Array.isArray(sc))schedWrite=m}
       else{const ss=mkSchedVersions(addStableIds(SCHED));setSched(ss);schedWrite=ss} // gloednieuwe database
@@ -344,7 +395,8 @@ export default function App(){
     try{const u=localStorage.getItem('sw_username');if(u)setUsername(u)}catch{}
     loadAll({initial:true})
     if(!supabase)return()=>{_onSaveError=null}
-    const channel=supabase.channel('swimpay-rt').on('postgres_changes',{event:'UPDATE',schema:'public',table:'app_data'},({new:row})=>{
+    const channel=supabase.channel('swimpay-rt').on('postgres_changes',{event:'*',schema:'public',table:'app_data'},({new:row})=>{
+      if(!row||!row.id||typeof row.value!=='string')return // DELETE of onvolledige melding → negeren
       if(!_canWrite)return // eerste lading nog niet (goed) gebeurd — die haalt sowieso de nieuwste versie op
       if(_isSelfEcho(row.id,row.value))return // onze eigen schrijfactie die terugkaatst — negeren, anders springen velden terug
       if(_pending[row.id])return // we zijn zelf aan het typen op deze key; onze write vertrekt zo en overschrijft dit toch (last-write-wins)
@@ -359,6 +411,7 @@ export default function App(){
       else if(row.id==='sw_unlocked')setUnlocked(v)
     else if(row.id==='sw_log')setLog(v)
     else if(row.id==='sw_conf')setConf(v)
+      else if(row.id==='sw_holidays')setHolidays(normHolidays(v))
       setLastSync(new Date())
     }).subscribe()
     // Gebufferde writes altijd wegschrijven vóór de pagina verdwijnt/verbergt
@@ -428,8 +481,8 @@ export default function App(){
       </div>}
       {loadState!=='ok'&&<LoadScreen state={loadState} error={loadErr} onRetry={()=>loadAll({initial:true})}/>}
       {loadState==='ok'&&<main style={{padding:'22px 26px',maxWidth:1200,margin:'0 auto'}}>
-        {tab==='dashboard'&&<Dashboard sched={sched} att={att} inst={inst} comm={comm} entries={entries} unlocked={unlocked} conf={conf} onSaveComm={d=>sv('sw_comm',d,setComm)} onSaveAtt={d=>sv('sw_att',d,setAtt)} onSaveUnlocked={d=>sv('sw_unlocked',d,setUnlocked)} onSaveConf={d=>sv('sw_conf',d,setConf)} onLog={addLog}/>}
-        {tab==='overzicht'&&<Overzicht sched={sched} inst={inst} entries={entries} att={att} unlocked={unlocked} conf={conf} onSaveEntries={d=>sv('sw_ent',d,setEntries)} onSaveAtt={d=>sv('sw_att',d,setAtt)} onSaveSched={d=>sv('sw_sched',d,setSched)} onSaveUnlocked={d=>sv('sw_unlocked',d,setUnlocked)} onSaveConf={d=>sv('sw_conf',d,setConf)} onLog={addLog}/>}
+        {tab==='dashboard'&&<Dashboard sched={sched} att={att} inst={inst} comm={comm} entries={entries} unlocked={unlocked} conf={conf} holidays={holidays} onSaveComm={d=>sv('sw_comm',d,setComm)} onSaveAtt={d=>sv('sw_att',d,setAtt)} onSaveUnlocked={d=>sv('sw_unlocked',d,setUnlocked)} onSaveConf={d=>sv('sw_conf',d,setConf)} onLog={addLog}/>}
+        {tab==='overzicht'&&<Overzicht sched={sched} inst={inst} entries={entries} att={att} unlocked={unlocked} conf={conf} holidays={holidays} onSaveHolidays={d=>sv('sw_holidays',{v:1,items:d},()=>setHolidays(d))} onSaveEntries={d=>sv('sw_ent',d,setEntries)} onSaveAtt={d=>sv('sw_att',d,setAtt)} onSaveSched={d=>sv('sw_sched',d,setSched)} onSaveUnlocked={d=>sv('sw_unlocked',d,setUnlocked)} onSaveConf={d=>sv('sw_conf',d,setConf)} onLog={addLog}/>}
         {tab==='uren'&&<Uren inst={inst} entries={entries} sched={sched} onSave={d=>sv('sw_ent',d,setEntries)} onLog={addLog}/>}
         {tab==='maand'&&<Maand inst={inst} entries={entries} paid={paid} sched={sched} att={att} conf={conf} onSavePaid={d=>sv('sw_paid',d,setPaid)} onRefresh={()=>loadAll()} onApplied={({entries:e,conf:c})=>{if(e)setEntries(e);if(c)setConf(c)}} onLog={addLog}/>}
         {tab==='notities'&&<Notities sched={sched} att={att} inst={inst} notes={notes} onSaveNotes={d=>sv('sw_notes',d,setNotes)} onLog={addLog}/>}
@@ -486,11 +539,12 @@ function LoadScreen({state,error,onRetry}){
 }
 
 // ─── DASHBOARD ───────────────────────────────────────────────────────────────
-function Dashboard({sched,att,inst,comm,entries,unlocked,conf,onSaveComm,onSaveAtt,onSaveUnlocked,onSaveConf,onLog}){
+function Dashboard({sched,att,inst,comm,entries,unlocked,conf,holidays,onSaveComm,onSaveAtt,onSaveUnlocked,onSaveConf,onLog}){
   const _tb=todayBE()
   const[viewMonth,setViewMonth]=useState(+_tb.slice(5,7)-1)
   const[viewYear,setViewYear]=useState(+_tb.slice(0,4))
   const[showDone,setShowDone]=useState(false)
+  const[showVac,setShowVac]=useState(false)
   const inames=inst.map(i=>i.name).sort()
 
   const allAbsences=useMemo(()=>{
@@ -514,9 +568,15 @@ function Dashboard({sched,att,inst,comm,entries,unlocked,conf,onSaveComm,onSaveA
   },[att,sched])
 
   const ms=`${viewYear}-${String(viewMonth+1).padStart(2,'0')}`
-  const monthAbs=allAbsences.filter(a=>a.date.startsWith(ms))
-  const commRows=allAbsences.filter(a=>!comm[a.key]?.done)
-  const doneRows=allAbsences.filter(a=>comm[a.key]?.done)
+  // Afwezigheden op een dag in een schoolvakantie vragen geen opvolging (er is geen les):
+  // ze staan standaard niet in de lijsten. Is de sessie toch met uren bevestigd, dan was er
+  // wél les en blijft de vervanging gewoon zichtbaar. Niets wordt gewist — 'Toon' zet ze terug.
+  const vacAbs=allAbsences.filter(a=>vacationOn(holidays,a.date)&&!entries.some(e=>e._sessRef===`${a.week}_${a.locId}_${a.sessId}`))
+  const vacKeys=new Set(vacAbs.map(a=>a.key))
+  const shownAbs=showVac?allAbsences:allAbsences.filter(a=>!vacKeys.has(a.key))
+  const monthAbs=shownAbs.filter(a=>a.date.startsWith(ms))
+  const commRows=shownAbs.filter(a=>!comm[a.key]?.done)
+  const doneRows=shownAbs.filter(a=>comm[a.key]?.done)
   const getC=key=>comm[key]||{overeenkomst:false,contactOuders:false,niveaus:false,done:false}
   const setC=(key,patch)=>{
     const a=allAbsences.find(x=>x.key===key)
@@ -570,6 +630,11 @@ function Dashboard({sched,att,inst,comm,entries,unlocked,conf,onSaveComm,onSaveA
       <MetCard label="Enkelvoudige afwezigheid" val={single.length} color="#475569" sub={MNL[viewMonth]}/>
     </div>
 
+    {vacAbs.length>0&&<div style={{fontSize:12,color:'#075985',background:'#f0f9ff',border:'1px solid #bae6fd',borderRadius:8,padding:'7px 12px',marginBottom:14,display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+      <span>🏖 {vacAbs.length} afwezigheid{vacAbs.length===1?'':'en'} in een schoolvakantie {showVac?'worden nu meegeteld':'niet getoond: er is dan geen les, dus geen opvolging nodig'}.</span>
+      <button onClick={()=>setShowVac(!showVac)} style={{...S.btnSm,marginLeft:'auto',background:'#fff',color:'#075985',border:'1px solid #bae6fd',fontSize:11}}>{showVac?'Verbergen':'Toon'}</button>
+    </div>}
+
     {/* COMM TABLE */}
     <div style={S.card}>
       <div style={{display:'flex',alignItems:'center',gap:10,marginBottom:6}}>
@@ -585,7 +650,7 @@ function Dashboard({sched,att,inst,comm,entries,unlocked,conf,onSaveComm,onSaveA
             <tbody>{commRows.map((a,i)=>{
               const c=getC(a.key);const ok=c.overeenkomst&&c.contactOuders&&c.niveaus
               return(<tr key={a.key} style={{borderBottom:'1px solid #f1f5f9',background:i%2?'#fafcff':'#fff'}}>
-                <td style={{...S.td,fontWeight:600,color:'#475569',whiteSpace:'nowrap'}}>{fmtShort(a.date)}</td>
+                <td style={{...S.td,fontWeight:600,color:'#475569',whiteSpace:'nowrap'}}>{fmtShort(a.date)}{vacationOn(holidays,a.date)&&<span title={vacationOn(holidays,a.date).name} style={{marginLeft:5}}>🏖</span>}</td>
                 <td style={S.td}>{a.dag}</td>
                 <td style={{...S.td,fontWeight:500}}>{a.locName}</td>
                 <td style={S.td}><TypeBadge type={a.type}/></td>
@@ -677,7 +742,7 @@ function Dashboard({sched,att,inst,comm,entries,unlocked,conf,onSaveComm,onSaveA
 }
 
 // ─── OVERZICHT LESSEN ────────────────────────────────────────────────────────
-function Overzicht({sched,inst,entries,att,unlocked,conf,onSaveEntries,onSaveAtt,onSaveSched,onSaveUnlocked,onSaveConf,onLog}){
+function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays,onSaveEntries,onSaveAtt,onSaveSched,onSaveUnlocked,onSaveConf,onLog}){
   const thisMonday=getMon(todayBE())
   const[week,setWeek]=useState(thisMonday)
   const[loc,setLoc]=useState(()=>schedFor(sched,getMon(todayBE()))[0]?.locId||'')
@@ -686,6 +751,9 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,onSaveEntries,onSaveAtt
   const[sf,setSf]=useState(null)
   const[saving,setSaving]=useState(false)
   const[nm,setNm]=useState('');const[ns,setNs]=useState('')
+  const[hf,setHf]=useState(null)           // vakantielijst in bewerking (null = venster dicht)
+  const[hfPast,setHfPast]=useState(false)  // ook afgelopen periodes tonen
+  const weekVacs=vacationsInWeek(holidays,week) // schoolvakanties in de geselecteerde week
   const weekLocs=schedFor(sched,week)               // planning zoals die geldt in de geselecteerde week
   const curLoc=weekLocs.find(l=>l.locId===loc)
   const weekEnd=addDays(week,6)
@@ -732,6 +800,11 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,onSaveEntries,onSaveAtt
       if(a.aanwezig!==false&&parseFloat(a.hours||0)>0&&!isNaN(parseFloat(a.hours))){const f=inst.find(i=>i.name===m.name);if(f)newE.push({id:uid(),instId:f.id,date,loc:locName,lt,hours:parseFloat(a.hours)||0,note:'',_sessRef:ref})}
       else if(!a.aanwezig&&a.sub&&a.sub.trim()&&parseFloat(a.hours||0)>0&&!isNaN(parseFloat(a.hours))){const f=inst.find(i=>i.name===a.sub.trim());if(f)newE.push({id:uid(),instId:f.id,date,loc:locName,lt,hours:parseFloat(a.hours)||0,note:`Vervanger voor ${m.name}`,_sessRef:ref})}
     })
+    const vac=vacationOn(holidays,date)
+    if(vac&&newE.length){
+      const totH=newE.reduce((s,e)=>s+e.hours,0)
+      if(!window.confirm(`🏖 ${vac.name} (${fmtRange(vac)})\n\nOp ${sess.dag.toLowerCase()} ${fmtShort(date)} is er normaal geen zwemles. Bevestigen is dan niet nodig.\n\nJe staat op het punt ${newE.length} prestatie${newE.length===1?'':'s'} (${totH} uur in totaal) naar het maandoverzicht te sturen.\n\nOK = er was wél les, toch bevestigen · Annuleren = niets doen`))return
+    }
     if(newE.length){
       onSaveEntries([...base,...newE])
       if(isRedo){onSaveUnlocked(unlocked.filter(r=>r!==ref));onLog('sessie_gewijzigd',`${curLoc.name} – ${sess.dag} ${LL[sess.type]||sess.type} opnieuw bevestigd (${newE.length} uren)`)}
@@ -787,6 +860,25 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,onSaveEntries,onSaveAtt
     onSaveSched(upsertSchedVersion(sched,week,[...weekLocs,{locId:id,name,stad,sessions:[]}]))
     setLoc(id)
   }
+  // ── Vakanties en feestdagen beheren ────────────────────────────────────────
+  // Wijzigt enkel de lijst met periodes (banner/labels/opvolging). Prestaties,
+  // aanwezigheden en de planning worden hier nooit door aangeraakt.
+  const openHolidays=()=>{setHf(holidays.map(h=>({...h})));setHfPast(false)}
+  const hfSet=(id,patch)=>setHf(f=>f.map(h=>h.id===id?{...h,...patch}:h))
+  const hfAdd=type=>setHf(f=>[...f,{id:'h_'+uid(),name:'',from:'',to:'',type,_new:true}])
+  const hfDel=id=>setHf(f=>f.filter(h=>h.id!==id))
+  const hfReset=()=>{if(window.confirm('De lijst terugzetten naar de officiële Vlaamse schoolvakanties en feestdagen?\n\nEigen periodes en aanpassingen in dit venster gaan verloren. Er wordt pas iets bewaard als je daarna op Opslaan klikt.'))setHf(DEFAULT_HOLIDAYS.map(h=>({...h})))}
+  const saveHolidays=()=>{
+    const rows=hf.map(h=>({...h,name:(h.name||'').trim(),to:h.to||h.from}))
+    const bad=rows.find(h=>!h.name||!_isYMD(h.from)||!_isYMD(h.to)||h.from>h.to)
+    if(bad){alert(`⚠ Controleer de periode${bad.name?` '${bad.name}'`:''}: een naam en een geldige begin- en einddatum zijn verplicht, en de einddatum mag niet vóór de begindatum liggen.`);return}
+    const next=normHolidays(rows.map(({_new,...h})=>h))
+    const sig=l=>JSON.stringify(l.map(h=>[h.name,h.from,h.to,h.type]))
+    if(sig(next)===sig(holidays)){setHf(null);return}
+    onLog('vakanties_gewijzigd',`Vakanties en feestdagen aangepast: ${next.filter(h=>h.type==='vakantie').length} schoolvakanties, ${next.filter(h=>h.type==='feestdag').length} feestdagen`)
+    onSaveHolidays(next)
+    setHf(null)
+  }
   const delS=id=>{const s=curLoc.sessions.find(x=>x.id===id);onLog('sessie_verwijderd',`Sessie verwijderd: ${s?.dag} ${LL[s?.type]||s?.type} @ ${curLoc.name} — geldig vanaf week ${fmtShort(week)}`);updLoc({sessions:curLoc.sessions.filter(s=>s.id!==id)})}
   const openEdit=sess=>{setSf({...sess,members:sess.members.map(m=>({...m})),substitutes:[...sess.substitutes]});setEditId(sess.id)}
   const openNew=()=>{setSf({dag:'',type:'kids',duur:'2u',members:[],substitutes:[]});setEditId('new')}
@@ -822,19 +914,30 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,onSaveEntries,onSaveAtt
       </div>
       <div style={{marginLeft:'auto',display:'flex',gap:8}}>
         <button onClick={()=>setEditMode(!editMode)} style={{...S.btnSm,background:editMode?'#fef9c3':undefined,color:editMode?'#92400e':undefined}}>{editMode?'✓ Klaar':'⚙ Planning bewerken'}</button>
+        {editMode&&<button onClick={openHolidays} title="Schoolvakanties en feestdagen beheren" style={{...S.btnSm,background:'#e0f2fe',color:'#075985'}}>🏖 Vakanties</button>}
         {editMode&&<button onClick={openNew} style={S.btnP}>+ Sessie</button>}
       </div>
     </div>
     <div style={{display:'flex',gap:6,marginBottom:14,flexWrap:'wrap'}}>{weekLocs.map(l=><button key={l.locId} onClick={()=>setLoc(l.locId)} style={{padding:'6px 12px',borderRadius:8,border:loc===l.locId?'none':'1px solid #e2e8f0',cursor:'pointer',fontSize:13,fontWeight:500,fontFamily:'inherit',background:loc===l.locId?'#0f2133':'#fff',color:loc===l.locId?'#2dd4bf':'#475569'}}>{l.name} <span style={{fontSize:11,opacity:0.5}}>{l.stad}</span>{editMode&&loc===l.locId&&<span onClick={e=>{e.stopPropagation();renameLoc()}} title="Naam/stad van deze locatie wijzigen (geldig vanaf deze week)" style={{marginLeft:7,cursor:'pointer',fontSize:12}}>✏</span>}</button>)}
     {editMode&&<button onClick={addLocation} title="Nieuwe locatie toevoegen (geldig vanaf deze week)" style={{padding:'6px 12px',borderRadius:8,border:'1px dashed #94a3b8',cursor:'pointer',fontSize:13,fontWeight:500,fontFamily:'inherit',background:'#f8fafc',color:'#475569'}}>+ Locatie</button>}</div>
+    {weekVacs.map(v=><div key={v.id} role="status" style={{background:'#e0f2fe',border:'1px solid #7dd3fc',borderRadius:10,padding:'10px 14px',marginBottom:14,fontSize:13,color:'#075985',display:'flex',gap:8,alignItems:'baseline',flexWrap:'wrap'}}>
+      <b style={{fontSize:14}}>🏖 {v.name}</b>
+      <span>{fmtRange(v)} · geen zwemlessen</span>
+      <span style={{fontSize:12,opacity:0.85}}>Uren ingeven of bevestigen is voor deze dagen niet nodig, maar blijft mogelijk als er toch les was.</span>
+    </div>)}
     {curLoc&&<div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(340px,1fr))',gap:13}}>
       {sorted.map(sess=>{
         const date=getDayDate(week,sess.dag);const tc=TC[sess.type]||['#f3e8ff','#4c1d95']
         const conf=isConf(sess.id)&&!isUnlocked(sess.id)
         const editing=isUnlocked(sess.id)
         const absCnt=sess.members.filter(m=>getAtt(sess.id,m.name,m.role,memberDefH(m,sess.duur)).aanwezig===false).length
-        return(<div key={sess.id} style={{background:'#fff',borderRadius:12,border:`1.5px solid ${conf?'#86efac':editing?'#fbbf24':absCnt>0?'#fcd34d':'#e2e8f0'}`,overflow:'hidden'}}>
-          <div style={{padding:'9px 13px',display:'flex',justifyContent:'space-between',alignItems:'center',background:conf?'#f0fdf4':editing?'#fffbeb':absCnt>0?'#fffbeb':'#f8fafc',borderBottom:'1px solid #f1f5f9'}}>
+        const vac=vacationOn(holidays,date)             // schoolvakantie → geen les, geen opvolging nodig
+        const fd=vac?null:feestdagOn(holidays,date)     // losse feestdag → les loopt gewoon, enkel een melding
+        const vacIdle=!!vac&&!conf&&!editing            // vakantiedag waar (nog) niets bevestigd is
+        return(<div key={sess.id} style={{background:'#fff',borderRadius:12,border:`1.5px ${vacIdle?'dashed':'solid'} ${conf?'#86efac':editing?'#fbbf24':vacIdle?'#bae6fd':absCnt>0?'#fcd34d':'#e2e8f0'}`,overflow:'hidden'}}>
+          {vac&&<div style={{padding:'4px 13px',background:'#e0f2fe',borderBottom:'1px solid #bae6fd',fontSize:11.5,color:'#075985',fontWeight:600}}>🏖 {vac.name} · geen les</div>}
+          {fd&&<div style={{padding:'3px 13px',background:'#f8fafc',borderBottom:'1px solid #f1f5f9',fontSize:11,color:'#64748b'}}>📅 {fd.name} (feestdag)</div>}
+          <div style={{padding:'9px 13px',display:'flex',justifyContent:'space-between',alignItems:'center',background:conf?'#f0fdf4':editing?'#fffbeb':vacIdle?'#f8fafc':absCnt>0?'#fffbeb':'#f8fafc',borderBottom:'1px solid #f1f5f9'}}>
             <div style={{display:'flex',alignItems:'center',gap:7,flexWrap:'wrap'}}>
               <span style={{fontWeight:700,fontSize:14}}>{sess.dag}</span>
               <span style={{fontSize:12,color:'#64748b'}}>{fmtShort(date)}</span>
@@ -883,7 +986,7 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,onSaveEntries,onSaveAtt
                 </div>}
               </div>)
             })}
-            {!editMode&&!conf&&!editing&&sess.members.length>0&&<button onClick={()=>{if(saving)return;setSaving(true);setTimeout(()=>setSaving(false),3000);confirmSess(sess)}} disabled={saving} style={{...S.btnP,marginTop:7,width:'100%',background:saving?'#94a3b8':'#0d9488',fontSize:12,padding:'6px',cursor:saving?'not-allowed':'pointer'}}>{saving?'Bezig...':'✓ Bevestigen → Maandoverzicht'}</button>}
+            {!editMode&&!conf&&!editing&&sess.members.length>0&&<button onClick={()=>{if(saving)return;setSaving(true);setTimeout(()=>setSaving(false),3000);confirmSess(sess)}} disabled={saving} title={vac?`${vac.name}: bevestigen is niet nodig. Was er toch les, dan kan je hier gewoon bevestigen.`:''} style={{...S.btnP,marginTop:7,width:'100%',background:saving?'#94a3b8':vac?'#fff':'#0d9488',color:vac&&!saving?'#0f766e':'#fff',border:vac&&!saving?'1px solid #99f6e4':'none',fontSize:12,padding:'6px',cursor:saving?'not-allowed':'pointer'}}>{saving?'Bezig...':vac?'Toch les? ✓ Bevestigen → Maandoverzicht':'✓ Bevestigen → Maandoverzicht'}</button>}
             {!editMode&&editing&&<button onClick={()=>{if(saving)return;setSaving(true);setTimeout(()=>setSaving(false),3000);confirmSess(sess)}} disabled={saving} style={{...S.btnP,marginTop:7,width:'100%',background:saving?'#94a3b8':'#d97706',fontSize:12,padding:'6px'}}>✓ Opnieuw bevestigen</button>}
             {!editMode&&conf&&<div style={{display:'flex',gap:8,marginTop:7,alignItems:'center'}}>{
               entries.some(e=>e._sessRef===sessRef(sess.id))
@@ -895,6 +998,37 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,onSaveEntries,onSaveAtt
         </div>)
       })}
     </div>}
+    {hf&&(()=>{
+      const today=todayBE()
+      const isPast=h=>!h._new&&h.to&&h.to<today
+      const nPast=hf.filter(isPast).length
+      const rows=hf.filter(h=>hfPast||!isPast(h))
+      const di={...S.inp,padding:'5px 7px',fontSize:12.5}
+      return(<div style={{position:'fixed',inset:0,background:'rgba(10,20,35,0.72)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:999,padding:20}}>
+        <div style={{background:'#fff',borderRadius:14,padding:24,width:'100%',maxWidth:660,maxHeight:'88vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,0.25)'}}>
+          <h3 style={{fontSize:16,fontWeight:700,margin:'0 0 6px'}}>🏖 Schoolvakanties en feestdagen</h3>
+          <p style={{fontSize:12,color:'#64748b',margin:'0 0 14px',lineHeight:1.5}}><b>Schoolvakantie</b>: geen zwemlessen. Boven de week staat een banner en er is geen opvolging nodig; bevestigen blijft mogelijk. <b>Feestdag</b>: de les loopt gewoon door, met een kleine melding op de lesdag. Deze lijst verandert niets aan prestaties, uren of de planning.</p>
+          {nPast>0&&<button onClick={()=>setHfPast(!hfPast)} style={{...S.btnSm,fontSize:11,marginBottom:10}}>{hfPast?'Afgelopen periodes verbergen':`Toon ook ${nPast} afgelopen periode${nPast===1?'':'s'}`}</button>}
+          {rows.length===0&&<p style={{fontSize:13,color:'#94a3b8',margin:'8px 0 12px'}}>Geen periodes. Voeg er hieronder een toe.</p>}
+          {rows.map(h=><div key={h.id} style={{display:'flex',gap:6,marginBottom:6,alignItems:'center',flexWrap:'wrap',opacity:isPast(h)?0.6:1}}>
+            <select value={h.type} onChange={e=>hfSet(h.id,e.target.value==='feestdag'?{type:'feestdag',to:h.from}:{type:'vakantie'})} style={{...di,width:128}}><option value="vakantie">Schoolvakantie</option><option value="feestdag">Feestdag</option></select>
+            <input value={h.name} placeholder="Naam (bv. Krokusvakantie)" onChange={e=>hfSet(h.id,{name:e.target.value})} style={{...di,flex:1,minWidth:150}}/>
+            <input type="date" aria-label="Van" value={h.from} onChange={e=>hfSet(h.id,h.type==='feestdag'||!h.to?{from:e.target.value,to:e.target.value}:{from:e.target.value})} style={di}/>
+            {h.type==='vakantie'&&<><span style={{fontSize:12,color:'#94a3b8'}}>t.e.m.</span><input type="date" aria-label="Tot en met" value={h.to} min={h.from||undefined} onChange={e=>hfSet(h.id,{to:e.target.value})} style={di}/></>}
+            <button onClick={()=>hfDel(h.id)} title="Deze periode verwijderen" style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>×</button>
+          </div>)}
+          <div style={{display:'flex',gap:8,marginTop:12,flexWrap:'wrap'}}>
+            <button onClick={()=>hfAdd('vakantie')} style={S.btnSm}>+ Schoolvakantie</button>
+            <button onClick={()=>hfAdd('feestdag')} style={S.btnSm}>+ Feestdag</button>
+            <button onClick={hfReset} style={{...S.btnSm,marginLeft:'auto'}}>↺ Officiële kalender terugzetten</button>
+          </div>
+          <div style={{display:'flex',gap:8,justifyContent:'flex-end',marginTop:18}}>
+            <button onClick={()=>setHf(null)} style={S.btnSm}>Annuleren</button>
+            <button onClick={saveHolidays} style={S.btnP}>Opslaan</button>
+          </div>
+        </div>
+      </div>)
+    })()}
     {editId&&sf&&<div style={{position:'fixed',inset:0,background:'rgba(10,20,35,0.72)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:999,padding:20}}>
       <div style={{background:'#fff',borderRadius:14,padding:24,width:'100%',maxWidth:510,maxHeight:'88vh',overflowY:'auto',boxShadow:'0 20px 60px rgba(0,0,0,0.25)'}}>
         <h3 style={{fontSize:16,fontWeight:700,margin:'0 0 14px'}}>{editId==='new'?'Nieuwe sessie':'Sessie bewerken'}</h3>
