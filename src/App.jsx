@@ -11,6 +11,16 @@ const DAY_IDX={Maandag:0,Dinsdag:1,Woensdag:2,Donderdag:3,Vrijdag:4,Zaterdag:5,Z
 
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function euro(n){const v=parseFloat(n||0);return'€ '+(isNaN(v)?'0,00':v.toFixed(2).replace('.',','))}
+// Bedrag van één prestatie, afgerond op de cent. Totalen zijn de som van deze afgeronde
+// bedragen: zo klopt elk totaal altijd met de optelling van de regels (scherm én Excel).
+// Zelfde afronding als euro() (toFixed): elk regelbedrag blijft dus exact wat het scherm
+// altijd al toonde (bv. 33,33 × 1,5 = € 49,99).
+const r2=v=>{const n=+(+v).toFixed(2);return isNaN(n)?0:n}
+const amtOf=(rate,hours)=>r2((parseFloat(rate)||0)*(parseFloat(hours)||0))
+// Jaarkeuze in Dashboard en Maandoverzicht: 2025 tot en met volgend jaar (minstens 2027).
+const yearOpts=()=>{const y=+dateBE(new Date()).slice(0,4);const max=Math.max((isNaN(y)?2026:y)+1,2027);return Array.from({length:max-2025+1},(_,k)=>2025+k)}
+// Uren leesbaar: 39.5 → '39,5'
+const fmtH=h=>String(r2(h)).replace('.',',')
 // ── Datumrekenwerk: ALTIJD in UTC ────────────────────────────────────────────
 // Vroeger werd met lokale klokuren gerekend (setDate/getDay) en in UTC
 // weggeschreven (toISOString). Bij de wissel zomer-/wintertijd schoof daardoor
@@ -82,7 +92,21 @@ const feestdagOn=(hs,date)=>holidayOn(hs,date,'feestdag')
 // Schoolvakanties die (deels) in de week van maandag `week` vallen
 const vacationsInWeek=(hs,week)=>{const end=addDays(week,6);return(hs||[]).filter(h=>h.type==='vakantie'&&h.from<=end&&h.to>=week)}
 const fmtRange=h=>h.from===h.to?fmtShort(h.from):`${fmtShort(h.from)} – ${fmtShort(h.to)}`
-function parseDuur(s){if(!s)return 2;const m=s.match(/(\d+)u(\d+)?/);if(!m)return 2;return parseInt(m[1])+(m[2]?parseInt(m[2])/60:0)}
+// Leest een sessieduur in uren. Begrijpt '2u', '1u30', '1,5u', '1.25', '1,75', '90min', '2 uur'.
+// Onleesbaar of buiten 0–12 uur → null.
+function readDuur(s){
+  if(typeof s==='number')return s>0&&s<=12?s:null
+  const t=String(s??'').trim().toLowerCase().replace(/\s+/g,'').replace(',','.')
+  if(!t)return null
+  let m,v=null
+  if((m=t.match(/^(\d+(?:\.\d+)?)(?:min|m)$/)))v=parseFloat(m[1])/60
+  else if((m=t.match(/^(\d+)(?:uur|u|h)(\d{1,2})(?:min|m)?$/)))v=parseInt(m[1])+parseInt(m[2])/60
+  else if((m=t.match(/^(\d+(?:\.\d+)?)(?:uur|u|h)?$/)))v=parseFloat(m[1])
+  return v!==null&&isFinite(v)&&v>0&&v<=12?v:null
+}
+// Onleesbare duur in oude gegevens → 2 uur, zoals altijd. Nieuwe sessies met een
+// onleesbare duur worden in het planningsvenster tegengehouden (zie saveSess).
+function parseDuur(s){const v=readDuur(s);return v===null?2:v}
 // Structureel standaarduur per persoon binnen een sessie (uit het planningssjabloon).
 // Ingevuld en geldig → dat aantal uren; anders de sessieduur. Dit veld leeft op het
 // lid in de planning en reist dus mee met de versieplanning: aanpassen in week X
@@ -95,6 +119,9 @@ const V=(id,n,k,v,c,r,o,ib='',em='')=>({id,name:n,status:'vrijwilliger',email:em
 
 
 // Migrate inst data from Supabase (old records may miss new fields)
+// Tarief uit de database: een ingevuld getal (ook 0) blijft staan; alleen een
+// ontbrekend of onleesbaar tarief krijgt de standaardwaarde.
+const rateOr=(v,d)=>{if(v===null||v===undefined||v==='')return d;const n=parseFloat(v);return isNaN(n)||n<0?d:n}
 function migrateInst(arr){
   return arr.map(i=>{
     const isZ=i.status==='zelfstandige'
@@ -108,9 +135,9 @@ function migrateInst(arr){
         coordinator:i.rates?.coordinator||0,
         redder:i.rates?.redder||0,
         onthaalmedewerker:i.rates?.onthaalmedewerker||0,
-        toezichter:i.rates?.toezichter||14,
+        toezichter:rateOr(i.rates?.toezichter,14),
         hulp_coordinator_np:i.rates?.hulp_coordinator_np||0,
-        hulp_coordinator_p:i.rates?.hulp_coordinator_p||(isZ?10:12.5),
+        hulp_coordinator_p:rateOr(i.rates?.hulp_coordinator_p,isZ?10:12.5),
       }
     }
   })
@@ -258,6 +285,8 @@ const schedFromOf=(sv,week)=>{const vs=sv?.versions||[];let cur=vs[0]?.from||SCH
 // Nieuwe/bijgewerkte versie geldig vanaf `week`; latere versies blijven bestaan en winnen vanaf hun eigen ingangsweek
 const upsertSchedVersion=(sv,week,locs)=>({v:2,versions:[...(sv?.versions||[]).filter(x=>x.from!==week),{from:week,locs}].sort((a,b)=>a.from.localeCompare(b.from))})
 
+// Laatste kolom met knoppen blijft rechts staan wanneer een tabel horizontaal schuift.
+const STK={position:'sticky',right:0,background:'inherit',boxShadow:'-8px 0 8px -8px rgba(15,33,51,0.25)'}
 const S={
   inp:{padding:'7px 10px',border:'1px solid #e2e8f0',borderRadius:7,fontSize:13,fontFamily:'inherit',outline:'none',background:'#fff',color:'#0f172a'},
   td:{padding:'9px 14px',color:'#334155',verticalAlign:'middle'},
@@ -324,6 +353,25 @@ const _flushKey=k=>{const p=_pending[k];if(!p)return Promise.resolve();clearTime
 const _flushAll=()=>{Object.keys(_pending).forEach(k=>_flushKey(k))}
 const DEBOUNCED_KEYS=['sw_att'] // alleen de "typ-intensieve" data bufferen; klikken blijven direct
 
+// Vangnet: loopt er iets mis bij het tekenen van een tabblad, dan blijft de rest van
+// de app (menu, andere tabbladen) werken in plaats van een wit scherm te tonen.
+class ErrorBoundary extends React.Component{
+  constructor(p){super(p);this.state={err:null}}
+  static getDerivedStateFromError(err){return{err}}
+  componentDidCatch(err,info){console.error('Schermfout:',err,info?.componentStack)}
+  render(){
+    if(!this.state.err)return this.props.children
+    return(<div role="alert" style={{background:'#fff',border:'1px solid #fca5a5',borderRadius:12,padding:'22px 24px',maxWidth:620,margin:'30px auto'}}>
+      <h2 style={{fontSize:17,fontWeight:700,margin:'0 0 8px',color:'#991b1b'}}>Dit tabblad kan niet getoond worden</h2>
+      <p style={{fontSize:13.5,color:'#334155',lineHeight:1.55,margin:'0 0 10px'}}>Er liep iets mis bij het opbouwen van dit scherm. Door deze fout is er niets gewijzigd of gewist. De andere tabbladen blijven werken.</p>
+      <p style={{fontSize:12,color:'#64748b',margin:'0 0 16px',wordBreak:'break-word'}}>Technische melding: {String(this.state.err?.message||this.state.err)}</p>
+      <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+        <button onClick={()=>this.setState({err:null})} style={S.btnP}>Opnieuw proberen</button>
+        <button onClick={()=>window.location.reload()} style={S.btnS}>Pagina herladen</button>
+      </div>
+    </div>)
+  }
+}
 function SBadge({s}){const z=s==='zelfstandige';return <span style={{padding:'2px 7px',borderRadius:20,fontSize:11,fontWeight:600,background:z?'#fef9c3':'#dbeafe',color:z?'#854d0e':'#1e40af'}}>{z?'Zelfstandige':'Vrijwilliger'}</span>}
 function Title({t,s}){return <div style={{marginBottom:16}}><h2 style={{fontSize:20,fontWeight:700,color:'#0f172a',margin:'0 0 2px'}}>{t}</h2>{s&&<p style={{color:'#64748b',fontSize:13,margin:0}}>{s}</p>}</div>}
 function TypeBadge({type}){return <span style={{padding:'2px 7px',borderRadius:20,fontSize:11,fontWeight:600,background:'#dbeafe',color:'#1e3a8a'}}>{LL[type]||type}</span>}
@@ -481,6 +529,7 @@ export default function App(){
       </div>}
       {loadState!=='ok'&&<LoadScreen state={loadState} error={loadErr} onRetry={()=>loadAll({initial:true})}/>}
       {loadState==='ok'&&<main style={{padding:'22px 26px',maxWidth:1200,margin:'0 auto'}}>
+        <ErrorBoundary key={tab}>
         {tab==='dashboard'&&<Dashboard sched={sched} att={att} inst={inst} comm={comm} entries={entries} unlocked={unlocked} conf={conf} holidays={holidays} onSaveComm={d=>sv('sw_comm',d,setComm)} onSaveAtt={d=>sv('sw_att',d,setAtt)} onSaveUnlocked={d=>sv('sw_unlocked',d,setUnlocked)} onSaveConf={d=>sv('sw_conf',d,setConf)} onLog={addLog}/>}
         {tab==='overzicht'&&<Overzicht sched={sched} inst={inst} entries={entries} att={att} unlocked={unlocked} conf={conf} holidays={holidays} onSaveHolidays={d=>sv('sw_holidays',{v:1,items:d},()=>setHolidays(d))} onSaveEntries={d=>sv('sw_ent',d,setEntries)} onSaveAtt={d=>sv('sw_att',d,setAtt)} onSaveSched={d=>sv('sw_sched',d,setSched)} onSaveUnlocked={d=>sv('sw_unlocked',d,setUnlocked)} onSaveConf={d=>sv('sw_conf',d,setConf)} onLog={addLog}/>}
         {tab==='uren'&&<Uren inst={inst} entries={entries} sched={sched} onSave={d=>sv('sw_ent',d,setEntries)} onLog={addLog}/>}
@@ -488,6 +537,7 @@ export default function App(){
         {tab==='notities'&&<Notities sched={sched} att={att} inst={inst} notes={notes} onSaveNotes={d=>sv('sw_notes',d,setNotes)} onLog={addLog}/>}
         {tab==='lsg'&&<Lesgevers inst={inst} onSave={d=>sv('sw_inst',d,setInst)} onLog={addLog}/>}
         {tab==='logboek'&&<Logboek log={log} username={username} onChangeUser={()=>{try{localStorage.removeItem('sw_username')}catch{};setUsername('');setNameInput('')}}/>}
+        </ErrorBoundary>
 
       {/* Username modal */}
       {!username&&(
@@ -621,7 +671,7 @@ function Dashboard({sched,att,inst,comm,entries,unlocked,conf,holidays,onSaveCom
       <Title t="Dashboard" s="Vervangingsbeheer, communicatie en contracten."/>
       <div style={{display:'flex',gap:8,alignItems:'center'}}>
         <select value={viewMonth} onChange={e=>setViewMonth(+e.target.value)} style={{...S.inp,padding:'6px 10px'}}>{MNL.map((m,i)=><option key={i} value={i}>{m}</option>)}</select>
-        <select value={viewYear} onChange={e=>setViewYear(+e.target.value)} style={{...S.inp,width:82,padding:'6px 10px'}}>{[2025,2026,2027].map(y=><option key={y}>{y}</option>)}</select>
+        <select value={viewYear} onChange={e=>setViewYear(+e.target.value)} style={{...S.inp,width:82,padding:'6px 10px'}}>{yearOpts().map(y=><option key={y}>{y}</option>)}</select>
       </div>
     </div>
     <div style={{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:12,marginBottom:18}}>
@@ -646,7 +696,7 @@ function Dashboard({sched,att,inst,comm,entries,unlocked,conf,holidays,onSaveCom
       {commRows.length===0?<p style={{color:'#94a3b8',fontSize:13,textAlign:'center',padding:'14px 0'}}>✓ Alles afgehandeld</p>:
         <div style={{overflowX:'auto'}}>
           <table style={{width:'100%',borderCollapse:'collapse',fontSize:12.5}}>
-            <thead><tr style={{background:'#0f2133'}}>{['Datum','Dag','Locatie','Sessie','Afwezige','Vervanger','Overeenkomst','Contact ouders','Niveaus',''].map(h=><th key={h} style={{...S.th,color:'rgba(255,255,255,0.65)',padding:'9px 12px'}}>{h}</th>)}</tr></thead>
+            <thead><tr style={{background:'#0f2133'}}>{['Datum','Dag','Locatie','Sessie','Afwezige','Vervanger','Overeenkomst','Contact ouders','Niveaus',''].map(h=><th key={h} style={{...S.th,color:'rgba(255,255,255,0.65)',padding:'9px 12px',...(h===''?STK:{})}}>{h}</th>)}</tr></thead>
             <tbody>{commRows.map((a,i)=>{
               const c=getC(a.key);const ok=c.overeenkomst&&c.contactOuders&&c.niveaus
               return(<tr key={a.key} style={{borderBottom:'1px solid #f1f5f9',background:i%2?'#fafcff':'#fff'}}>
@@ -664,7 +714,7 @@ function Dashboard({sched,att,inst,comm,entries,unlocked,conf,holidays,onSaveCom
                 <td style={{...S.td,whiteSpace:'nowrap'}}><SPill on={c.overeenkomst} labelOn="Verzonden" labelOff="Niet aangemaakt" onClick={()=>setC(a.key,{overeenkomst:!c.overeenkomst})}/></td>
                 <td style={{...S.td,whiteSpace:'nowrap'}}><SPill on={c.contactOuders} labelOn="Verzonden" labelOff="Niet verzonden" onClick={()=>setC(a.key,{contactOuders:!c.contactOuders})}/></td>
                 <td style={{...S.td,whiteSpace:'nowrap'}}><SPill on={c.niveaus} labelOn="Verzonden" labelOff="Niet doorgegeven" onClick={()=>setC(a.key,{niveaus:!c.niveaus})}/></td>
-                <td style={{...S.td,whiteSpace:'nowrap'}}>
+                <td style={{...S.td,whiteSpace:'nowrap',...STK}}>
                   <button onClick={()=>ok&&confirmC(a.key)} title={ok?'Bevestig':'Eerst alle 3 afvinken'} style={{padding:'5px 10px',borderRadius:7,border:'none',cursor:ok?'pointer':'not-allowed',fontWeight:600,fontSize:11,fontFamily:'inherit',background:ok?'#0f2133':'#f1f5f9',color:ok?'#2dd4bf':'#cbd5e1',whiteSpace:'nowrap'}}>
                     {ok?'✓ Bevestigen':'Wacht op alles'}
                   </button>
@@ -803,13 +853,18 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
     const vac=vacationOn(holidays,date)
     if(vac&&newE.length){
       const totH=newE.reduce((s,e)=>s+e.hours,0)
-      if(!window.confirm(`🏖 ${vac.name} (${fmtRange(vac)})\n\nOp ${sess.dag.toLowerCase()} ${fmtShort(date)} is er normaal geen zwemles. Bevestigen is dan niet nodig.\n\nJe staat op het punt ${newE.length} prestatie${newE.length===1?'':'s'} (${totH} uur in totaal) naar het maandoverzicht te sturen.\n\nOK = er was wél les, toch bevestigen · Annuleren = niets doen`))return
+      if(!window.confirm(`🏖 ${vac.name} (${fmtRange(vac)})\n\nOp ${sess.dag.toLowerCase()} ${fmtShort(date)} is er normaal geen zwemles. Bevestigen is dan niet nodig.\n\nJe staat op het punt ${newE.length} prestatie${newE.length===1?'':'s'} (${fmtH(totH)} uur in totaal) naar het maandoverzicht te sturen.\n\nOK = er was wél les, toch bevestigen · Annuleren = niets doen`))return
+    }
+    const nTxt=`${newE.length} prestatie${newE.length===1?'':'s'}`,hTxt=`${fmtH(newE.reduce((s,e)=>s+e.hours,0))} uur`
+    // Les die nog moet plaatsvinden: bevestigen mag altijd, maar nooit per ongeluk.
+    if(newE.length&&date>todayBE()){
+      if(!window.confirm(`Deze les moet nog plaatsvinden: ${sess.dag.toLowerCase()} ${fmtShort(date)}.\n\nJe staat op het punt ${nTxt} (${hTxt} in totaal) naar het maandoverzicht te sturen voor een les in de toekomst.\n\nOK = toch bevestigen · Annuleren = niets doen`))return
     }
     if(newE.length){
       onSaveEntries([...base,...newE])
-      if(isRedo){onSaveUnlocked(unlocked.filter(r=>r!==ref));onLog('sessie_gewijzigd',`${curLoc.name} – ${sess.dag} ${LL[sess.type]||sess.type} opnieuw bevestigd (${newE.length} uren)`)}
-      else onLog('sessie_bevestigd',`${curLoc.name} – ${sess.dag} ${LL[sess.type]||sess.type} bevestigd (${newE.length} uren, week ${fmtShort(week)})`)
-      alert(`✓ ${newE.length} uren bevestigd`)
+      if(isRedo){onSaveUnlocked(unlocked.filter(r=>r!==ref));onLog('sessie_gewijzigd',`${curLoc.name} – ${sess.dag} ${LL[sess.type]||sess.type} opnieuw bevestigd (${nTxt}, ${hTxt})`)}
+      else onLog('sessie_bevestigd',`${curLoc.name} – ${sess.dag} ${LL[sess.type]||sess.type} bevestigd (${nTxt}, ${hTxt}, week ${fmtShort(week)})`)
+      alert(`✓ ${nTxt} bevestigd (${hTxt})`)
     } else {
       // Sessie afgelast of iedereen op 0 uren → markeer als bevestigd zonder entries
       const newConf=[...(conf||[]).filter(r=>r!==ref),ref]
@@ -884,6 +939,7 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
   const openNew=()=>{setSf({dag:'',type:'kids',duur:'2u',members:[],substitutes:[]});setEditId('new')}
   const saveSess=()=>{
     if(!(sf.dag in DAY_IDX)){alert('⚠ Kies eerst een dag voor deze sessie.');return}
+    if(readDuur(sf.duur)===null){alert(`⚠ De duur '${sf.duur||''}' kan niet gelezen worden.\n\nVul een duur in van hoogstens 12 uur, bijvoorbeeld 2u, 1u30, 1,5u of 90min.`);return}
     // Persoonlijke standaarduren normaliseren: geldig getal (0.25–12) → getal, anders veld weg (= sessieduur)
     const badDH=sf.members.filter(m=>{const s=String(m.defHours??'').trim();if(s==='')return false;const v=parseFloat(s);return isNaN(v)||v<=0||v>12})
     if(badDH.length&&!window.confirm(`⚠ Ongeldig standaarduur bij: ${badDH.map(m=>m.name).join(', ')} (moet tussen 0,25 en 12 liggen).\n\nOK = opslaan ZONDER persoonlijke standaard voor deze personen (sessieduur geldt) · Annuleren = terug naar het formulier`))return
@@ -982,7 +1038,7 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
                   <datalist id={`sl-${sess.id}-${i}`}>{sess.substitutes.map(s=><option key={s} value={s}/>)}{inames.map(n=><option key={n} value={n}/>)}</datalist>
                 </div>
                 {!present&&<div style={{marginLeft:4,marginTop:4}}>
-                  <input placeholder="Notitie voor vervanger (optioneel)..." value={a.note} disabled={conf} title={conf?'Sessie is bevestigd — klik ✏ Wijzigen om aan te passen':''} onChange={e=>setMA(sess.id,m.name,m.role,memberDefH(m,sess.duur),{note:e.target.value})} onBlur={e=>{if(e.target.value.trim())onLog('notitie_vervanging',`Notitie toegevoegd voor ${m.name} op ${sess.dag} ${LL[sess.type]||sess.type} @ ${curLoc.name}: "${e.target.value.trim()}"`)}} style={{...S.inp,width:'100%',padding:'4px 9px',fontSize:12,background:'#f8fafc',borderColor:'#e2e8f0',opacity:conf?0.6:1,cursor:conf?'not-allowed':'auto'}}/>
+                  <input placeholder="Notitie voor vervanger (optioneel)..." value={a.note} disabled={conf} title={conf?'Sessie is bevestigd — klik ✏ Wijzigen om aan te passen':''} onChange={e=>setMA(sess.id,m.name,m.role,memberDefH(m,sess.duur),{note:e.target.value})} onBlur={e=>{if(e.target.value.trim())onLog('notitie_vervanging',`Notitie toegevoegd voor ${m.name} op ${sess.dag} ${LL[sess.type]||sess.type} @ ${curLoc.name}: "${e.target.value.trim()}"`)}} style={{...S.inp,width:'100%',boxSizing:'border-box',padding:'4px 9px',fontSize:12,background:'#f8fafc',borderColor:'#e2e8f0',opacity:conf?0.6:1,cursor:conf?'not-allowed':'auto'}}/>
                 </div>}
               </div>)
             })}
@@ -1035,10 +1091,10 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
         <div style={{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:10,marginBottom:13}}>
           <div><label style={S.lbl}>Dag</label><select value={sf.dag} onChange={e=>setSf(f=>({...f,dag:e.target.value}))} style={{...S.inp,width:'100%',borderColor:sf.dag?'#e2e8f0':'#dc2626'}}><option value="" disabled>— kies dag —</option>{Object.keys(DAY_IDX).map(d=><option key={d}>{d}</option>)}</select></div>
           <div><label style={S.lbl}>Type</label><select value={sf.type} onChange={e=>setSf(f=>({...f,type:e.target.value}))} style={{...S.inp,width:'100%'}}>{['kids','volwassenen'].map(t=><option key={t} value={t}>{LL[t]}</option>)}</select></div>
-          <div><label style={S.lbl}>Duur</label><input value={sf.duur} onChange={e=>setSf(f=>({...f,duur:e.target.value}))} style={{...S.inp,width:'100%'}} placeholder="2u"/></div>
+          <div><label style={S.lbl}>Duur</label><input value={sf.duur} onChange={e=>setSf(f=>({...f,duur:e.target.value}))} style={{...S.inp,width:'100%',boxSizing:'border-box',borderColor:readDuur(sf.duur)===null?'#dc2626':'#e2e8f0'}} placeholder="2u" aria-describedby="duur-uitleg"/><div id="duur-uitleg" style={{fontSize:11,marginTop:3,color:readDuur(sf.duur)===null?'#b91c1c':'#64748b'}}>{readDuur(sf.duur)===null?'Niet leesbaar. Bv. 2u, 1u30, 1,5u of 90min':`= ${fmtH(readDuur(sf.duur))} uur`}</div></div>
         </div>
         <label style={{...S.lbl,marginBottom:7}}>Lesgevers</label>
-        {sf.members.length>0&&<div style={{fontSize:10.5,color:'#94a3b8',marginBottom:4}}>Uren-kolom = structureel standaarduur per persoon (leeg = sessieduur, {parseDuur(sf.duur)}u) — geldt vanaf deze week en voor de toekomst</div>}
+        {sf.members.length>0&&<div style={{fontSize:10.5,color:'#94a3b8',marginBottom:4}}>Uren-kolom = structureel standaarduur per persoon (leeg = sessieduur, {fmtH(parseDuur(sf.duur))}u) — geldt vanaf deze week en voor de toekomst</div>}
         {sf.members.map((m,i)=><div key={i} style={{display:'flex',gap:7,marginBottom:5,alignItems:'center'}}><span style={{flex:1,fontSize:13}}>{m.name}</span><input type="number" step="0.25" min="0.25" max="12" placeholder={parseDuur(sf.duur).toString()} value={m.defHours??''} onWheel={e=>e.target.blur()} onChange={e=>setDH(i,e.target.value)} title="Structureel standaarduur voor deze persoon. Leeg laten = sessieduur. Geldt vanaf de geselecteerde week en voor alle toekomstige weken." style={{...S.inp,width:54,textAlign:'center',padding:'4px 5px',background:(m.defHours!==undefined&&m.defHours!=='')?'#ecfeff':'#fff',borderColor:(m.defHours!==undefined&&m.defHours!=='')?'#67e8f9':'#e2e8f0'}}/><span style={{fontSize:11,color:'#64748b'}}>u</span><select value={m.role} onChange={e=>setR(i,e.target.value)} style={{...S.inp,width:'auto'}}>{ROLES.map(r=><option key={r}>{r}</option>)}</select><button onClick={()=>delM(i)} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>×</button></div>)}
         <div style={{display:'flex',gap:7,marginBottom:13,marginTop:7}}><input list="il" value={nm} onChange={e=>setNm(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')addM()}} placeholder="Lesgever toevoegen..." style={{...S.inp,flex:1}}/><datalist id="il">{inames.map(n=><option key={n} value={n}/>)}</datalist><button onClick={addM} style={S.btnP}>+</button></div>
         <label style={{...S.lbl,marginBottom:7}}>Vervangers</label>
@@ -1058,11 +1114,11 @@ function Uren({inst,entries,sched,onSave,onLog}){
   const locs=[...latestLocs(sched).map(l=>l.name),'Andere'] // live uit de planning: nieuwe/hernoemde locaties verschijnen hier automatisch
   const sorted=[...inst].sort((a,b)=>a.name.localeCompare(b.name))
   const gi=id=>inst.find(i=>i.id===id)
-  const amt=e=>{const i=gi(e.instId);return i?(i.rates[e.lt]||0)*e.hours:0}
+  const amt=e=>{const i=gi(e.instId);return i?amtOf(i.rates[e.lt],e.hours):0}
   const add=()=>{if(!f.instId||!f.date||!f.loc||!f.hours)return;const iname=sorted.find(x=>x.id===f.instId)?.name||'?';onLog('uren_toegevoegd',`${parseFloat(f.hours)}u ${LL[f.lt]||f.lt} toegevoegd voor ${iname} @ ${f.loc} (${f.date})`);onSave([{...f,id:uid(),hours:parseFloat(f.hours)},...entries]);setF(p=>({...p,instId:'',hours:'',note:''}));setOk(true);setTimeout(()=>setOk(false),2000)}
   const rows=entries.filter(e=>e.date&&e.date.startsWith(fm)).sort((a,b)=>b.date.localeCompare(a.date))
-  const tot=rows.reduce((s,e)=>s+amt(e),0)
-  const pre=f.instId&&f.hours?(gi(f.instId)?.rates[f.lt]||0)*parseFloat(f.hours||0):null
+  const tot=r2(rows.reduce((s,e)=>s+amt(e),0))
+  const pre=f.instId&&f.hours?amtOf(gi(f.instId)?.rates[f.lt],f.hours):null
   return(<div>
     <Title t="Uren invoeren" s="Manuele invoer — bevestigde uren via Overzicht lessen worden ook hier opgenomen."/>
     <div style={S.card}>
@@ -1128,7 +1184,7 @@ function Maand({inst,entries,paid,sched,att,conf,onSavePaid,onRefresh,onApplied,
         const locId=rest.slice(0,us),sessId=rest.slice(us+1)
         const locObj=schedFor(sv2,wk).find(l=>l.locId===locId)
         const sess=locObj?.sessions.find(s=>s.id===sessId)
-        const line=`${e.date} · ${e.loc} · ${nmOf(e.instId)} · ${e.hours}u ${LL[e.lt]||e.lt} · ${euro((parseFloat(inst.find(i=>i.id===e.instId)?.rates?.[e.lt])||0)*e.hours)}`
+        const line=`${e.date} · ${e.loc} · ${nmOf(e.instId)} · ${e.hours}u ${LL[e.lt]||e.lt} · ${euro(amtOf(inst.find(i=>i.id===e.instId)?.rates?.[e.lt],e.hours))}`
         if(getMon(wk)!==wk){badWeek.push({e,line:`${line} — hangt aan week '${wk}' (geen maandag; datum mogelijk 1 dag verschoven)`});return}
         if(!locObj||!sess){ghosts.push({e,line});return}
         if(!(sess.dag in DAY_IDX)){badDay.push({e,line:`${line} — sessie-dag '${sess.dag||'leeg'}' is ongeldig`});return}
@@ -1155,7 +1211,7 @@ function Maand({inst,entries,paid,sched,att,conf,onSavePaid,onRefresh,onApplied,
       if(badDay.length)parts.push(`\n⚠ ONGELDIGE SESSIE-DAG:\n${badDay.map(b=>'  '+b.line).join('\n')}\n  → Pas de dag van deze sessie aan via ⚙ Planning bewerken.`)
       if(dupes.size)parts.push(`\n⚠ DUBBELE SESSIES IN PLANNING (risico op dubbele uitbetaling):\n${[...dupes].map(d=>'  '+d).join('\n')}`)
       if(!ghosts.length){alert(parts.join('\n'));return}
-      const tot=ghosts.reduce((s,g)=>s+(parseFloat(inst.find(i=>i.id===g.e.instId)?.rates?.[g.e.lt])||0)*g.e.hours,0)
+      const tot=r2(ghosts.reduce((s,g)=>s+amtOf(inst.find(i=>i.id===g.e.instId)?.rates?.[g.e.lt],g.e.hours),0))
       parts.push(`\n────────────\nWil je de ${ghosts.length} spookprestatie(s) hierboven (samen ${euro(tot)}) VERWIJDEREN?\n\n⚠ Controleer eerst of de uren écht niet gepresteerd zijn — is er wél gewerkt maar op een andere datum, verwijder ze dan ook en zet ze correct terug via 'Uren invoeren'.\n\nOK = verwijderen · Annuleren = niets wijzigen`)
       if(!window.confirm(parts.join('\n')))return
       const delIds=new Set(ghosts.map(g=>g.e.id))
@@ -1279,7 +1335,7 @@ function Maand({inst,entries,paid,sched,att,conf,onSavePaid,onRefresh,onApplied,
       changedRefs.forEach(r=>{if(newByRef[r].length===0&&!finalConf.includes(r))finalConf.push(r)})
 
       // Samenvatting: gewijzigde maandtotalen per persoon (oud → nieuw)
-      const totals=list=>{const t={};list.forEach(e=>{if(!e.date||!e.date.startsWith(ms2))return;const rt=parseFloat(cInst.find(i=>i.id===e.instId)?.rates?.[e.lt])||0;t[e.instId]=(t[e.instId]||0)+rt*e.hours});return t}
+      const totals=list=>{const t={};list.forEach(e=>{if(!e.date||!e.date.startsWith(ms2))return;t[e.instId]=r2((t[e.instId]||0)+amtOf(cInst.find(i=>i.id===e.instId)?.rates?.[e.lt],e.hours))});return t}
       const tb=totals(cEnt),ta=totals(finalEnt)
       const diffs=[...new Set([...Object.keys(tb),...Object.keys(ta)])]
         .map(id=>({name:cInst.find(i=>i.id===id)?.name||'?',b:tb[id]||0,a:ta[id]||0}))
@@ -1319,8 +1375,8 @@ function Maand({inst,entries,paid,sched,att,conf,onSavePaid,onRefresh,onApplied,
 
   const ms=`${yr}-${String(mo+1).padStart(2,'0')}`
   const me=entries.filter(e=>e.date&&e.date.startsWith(ms))
-  const sum=useMemo(()=>{const m={};me.forEach(e=>{if(!m[e.instId]){m[e.instId]={};LT.forEach(t=>{m[e.instId][t]={h:0,a:0}})}const r=parseFloat(inst.find(i=>i.id===e.instId)?.rates?.[e.lt])||0;if(!m[e.instId][e.lt])m[e.instId][e.lt]={h:0,a:0};m[e.instId][e.lt].h+=e.hours;m[e.instId][e.lt].a+=r*e.hours});return m},[me,inst])
-  const rows=st=>inst.filter(i=>i.status===st&&sum[i.id]).sort((a,b)=>a.name.localeCompare(b.name)).map(i=>({i,s:sum[i.id],tot:Object.values(sum[i.id]).reduce((a,t)=>a+(t?.a||0),0)}))
+  const sum=useMemo(()=>{const m={};me.forEach(e=>{if(!m[e.instId]){m[e.instId]={};LT.forEach(t=>{m[e.instId][t]={h:0,a:0}})}const r=parseFloat(inst.find(i=>i.id===e.instId)?.rates?.[e.lt])||0;if(!m[e.instId][e.lt])m[e.instId][e.lt]={h:0,a:0};m[e.instId][e.lt].h+=e.hours;m[e.instId][e.lt].a=r2(m[e.instId][e.lt].a+amtOf(r,e.hours))});return m},[me,inst])
+  const rows=st=>inst.filter(i=>i.status===st&&sum[i.id]).sort((a,b)=>a.name.localeCompare(b.name)).map(i=>({i,s:sum[i.id],tot:r2(Object.values(sum[i.id]).reduce((a,t)=>a+(t?.a||0),0))}))
   const pKey=(instId)=>`${yr}_${mo}_${instId}`
   const isPaid=instId=>paid[pKey(instId)]||false
   const togPaid=instId=>{const k=pKey(instId);const wasPaid=paid[k];const i=inst.find(x=>x.id===instId);onLog('betaald',`${i?.name||'?'} ${wasPaid?'niet meer':''}gemarkeerd als betaald voor ${MNL[mo]} ${yr}`);onSavePaid({...paid,[k]:!paid[k]})}
@@ -1347,8 +1403,8 @@ function Maand({inst,entries,paid,sched,att,conf,onSavePaid,onRefresh,onApplied,
               <span style={{marginRight:6,fontSize:10,color:'#94a3b8'}}>{expanded[i.id]?'▼':'▶'}</span>
               {i.name}
             </td>
-            {LT.map(t=>[<td key={t+'h'} style={{...S.td,color:s[t]?.h?'#334155':'#e2e8f0',borderLeft:'1px solid #f1f5f9',padding:'8px 6px'}}>{s[t]?.h?s[t].h+'u':'—'}</td>,<td key={t+'a'} style={{...S.td,textAlign:'right',color:s[t]?.a?'#0d9488':'#e2e8f0',fontWeight:s[t]?.a?600:400,padding:'8px 6px'}}>{s[t]?.a?euro(s[t].a):'—'}</td>])}
-            <td style={{...S.td,textAlign:'right',fontWeight:700,background:'#f0fdf9'}}>{euro(tot)}</td>
+            {LT.map(t=>[<td key={t+'h'} style={{...S.td,color:s[t]?.h?'#334155':'#e2e8f0',borderLeft:'1px solid #f1f5f9',padding:'8px 6px'}}>{s[t]?.h?s[t].h+'u':'—'}</td>,<td key={t+'a'} style={{...S.td,textAlign:'right',whiteSpace:'nowrap',color:s[t]?.a?'#0d9488':'#e2e8f0',fontWeight:s[t]?.a?600:400,padding:'8px 6px'}}>{s[t]?.a?euro(s[t].a):'—'}</td>])}
+            <td style={{...S.td,textAlign:'right',whiteSpace:'nowrap',fontWeight:700,background:'#f0fdf9'}}>{euro(tot)}</td>
             <td style={{...S.td,fontFamily:'monospace',fontSize:10,color:'#64748b',whiteSpace:'nowrap'}}>{i.iban||'—'}</td>
             <td style={{...S.td,textAlign:'center'}}>
               <button onClick={e=>{e.stopPropagation();togPaid(i.id)}} title={isPaid(i.id)?'Betaald':'Niet betaald'} style={{background:'none',border:'none',cursor:'pointer',fontSize:20,color:isPaid(i.id)?'#16a34a':'#ef4444',padding:'0 4px'}}>
@@ -1363,7 +1419,7 @@ function Maand({inst,entries,paid,sched,att,conf,onSavePaid,onRefresh,onApplied,
                 <thead><tr style={{borderBottom:'1px solid #e2e8f0'}}>{['Datum','Locatie','Lestype','Uren','Tarief','Bedrag','Notitie'].map(h=><th key={h} style={{...S.th,padding:'4px 8px',fontSize:10}}>{h}</th>)}</tr></thead>
                 <tbody>{myEntries.sort((a,b)=>a.date.localeCompare(b.date)).map((e,ei)=>{
                   const rate=parseFloat(i.rates?.[e.lt])||0
-                  const calcAmt=rate*e.hours
+                  const calcAmt=amtOf(rate,e.hours)
                   const storeAmt=s[e.lt]?.a
                   return(<tr key={e.id} style={{borderBottom:'1px solid #f1f5f9',background:ei%2?'#fff':'#fafbfc'}}>
                     <td style={{padding:'4px 8px',color:'#475569'}}>{e.date}</td>
@@ -1377,7 +1433,7 @@ function Maand({inst,entries,paid,sched,att,conf,onSavePaid,onRefresh,onApplied,
                 })}</tbody>
                 <tfoot><tr style={{background:'#f0fdf9',borderTop:'2px solid #e2e8f0'}}>
                   <td colSpan={5} style={{padding:'5px 8px',fontWeight:700,fontSize:12,color:'#0f172a'}}>CONTROLE TOTAAL:</td>
-                  <td style={{padding:'5px 8px',fontWeight:700,color:'#0d9488'}}>{euro(myEntries.reduce((s,e)=>{const r=parseFloat(i.rates?.[e.lt])||0;return s+r*e.hours},0))}</td>
+                  <td style={{padding:'5px 8px',fontWeight:700,color:'#0d9488'}}>{euro(r2(myEntries.reduce((s,e)=>s+amtOf(i.rates?.[e.lt],e.hours),0)))}</td>
                   <td/>
                 </tr></tfoot>
               </table>
@@ -1392,7 +1448,7 @@ function Maand({inst,entries,paid,sched,att,conf,onSavePaid,onRefresh,onApplied,
       <Title t="Maandoverzicht" s="Overzicht per maand — IBAN, betaaldstatus en Excel-export."/>
       <div style={{display:'flex',gap:8,alignItems:'center',flexShrink:0}}>
         <select value={mo} onChange={e=>setMo(+e.target.value)} style={{...S.inp,padding:'6px 10px'}}>{MNL.map((m,i)=><option key={i} value={i}>{m}</option>)}</select>
-        <select value={yr} onChange={e=>setYr(+e.target.value)} style={{...S.inp,width:82,padding:'6px 10px'}}>{[2025,2026,2027].map(y=><option key={y}>{y}</option>)}</select>
+        <select value={yr} onChange={e=>setYr(+e.target.value)} style={{...S.inp,width:82,padding:'6px 10px'}}>{yearOpts().map(y=><option key={y}>{y}</option>)}</select>
         <button onClick={exportXL} style={{...S.btnP,background:'#0d9488'}}>↓ Excel</button>
           <button onClick={handleDatumcontrole} disabled={busy} title="Controleert of alle sessie-prestaties van deze maand kloppen met de planning van hun week (spoort spookprestaties en verkeerde datums op)." style={{...S.btnP,background:busy?'#94a3b8':'#0891b2',display:'flex',alignItems:'center',gap:6,cursor:busy?'not-allowed':'pointer'}}>🔍 Datumcontrole</button>
           <button onClick={handleHerbereken} disabled={busy} title="Herberekent alle bevestigde sessies van deze maand uit de actuele aanwezigheidsdata. Manuele invoer blijft behouden." style={{...S.btnP,background:busy?'#94a3b8':'#7c3aed',display:'flex',alignItems:'center',gap:6,minWidth:140,cursor:busy?'not-allowed':'pointer'}}>{busy?'⏳ Bezig...':herberekend?'✓ Bijgewerkt!':'🔄 Herbereken'}</button>
@@ -1586,13 +1642,13 @@ function Lesgevers({inst,onSave,onLog}){
       <select value={fst} onChange={e=>setFst(e.target.value)} style={{...ii,width:'auto',padding:'8px 12px'}}><option value="all">Alle</option><option value="zelfstandige">Zelfstandigen</option><option value="vrijwilliger">Vrijwilligers</option></select>
     </div>
     <div style={{...S.card,padding:0,overflow:'hidden'}}><div style={{overflowX:'auto'}}><table style={{width:'100%',borderCollapse:'collapse',fontSize:12.5}}>
-      <thead><tr style={{background:'#f8fafc',borderBottom:'1px solid #e2e8f0'}}>{['Naam','Statuut','Kids','Volwas','Coord','Redder','Onthaal','Toez.','H.C.NB','H.C.B','IBAN','E-mail',''].map(h=><th key={h} style={S.th}>{h}</th>)}</tr></thead>
+      <thead><tr style={{background:'#f8fafc',borderBottom:'1px solid #e2e8f0'}}>{['Naam','Statuut','Kids','Volwas','Coord','Redder','Onthaal','Toez.','H.C.NB','H.C.B','IBAN','E-mail',''].map(h=><th key={h} style={h===''?{...S.th,...STK}:S.th}>{h}</th>)}</tr></thead>
       <tbody>{list.map((i,idx)=>(<tr key={i.id} style={{borderBottom:'1px solid #f8fafc',background:idx%2?'#fafcff':'#fff'}}>
         <td style={{...S.td,fontWeight:600}}>{i.name}</td><td style={S.td}><SBadge s={i.status}/></td>
         {['kids','volwassenen','coordinator','redder','onthaalmedewerker','toezichter','hulp_coordinator_np','hulp_coordinator_p'].map(t=><td key={t} style={{...S.td,color:i.rates[t]?'#475569':'#e2e8f0',padding:'8px 10px'}}>{i.rates[t]?'€'+i.rates[t]:'—'}</td>)}
         <td style={{...S.td,fontFamily:'monospace',fontSize:10,color:'#64748b',whiteSpace:'nowrap'}}>{i.iban||'—'}</td>
         <td style={{...S.td,fontSize:12,color:'#64748b'}}>{i.email||'—'}</td>
-        <td style={{...S.td,whiteSpace:'nowrap'}}><button onClick={()=>openEdit(i)} style={{...S.btnSm,marginRight:5}}>✏</button>
+        <td style={{...S.td,whiteSpace:'nowrap',...STK}}><button onClick={()=>openEdit(i)} style={{...S.btnSm,marginRight:5}}>✏</button>
           {del===i.id?<span style={{display:'inline-flex',gap:4}}><button onClick={()=>{onLog('lesgever_verwijderd',`Lesgever verwijderd: ${i.name}`);onSave(inst.filter(x=>x.id!==i.id));setDel(null)}} style={{...S.btnSm,background:'#fee2e2',color:'#dc2626'}}>Ja</button><button onClick={()=>setDel(null)} style={S.btnSm}>Nee</button></span>:<button onClick={()=>setDel(i.id)} style={{background:'none',border:'none',cursor:'pointer',color:'#cbd5e1',fontSize:17,padding:'0 4px'}}>×</button>}
         </td>
       </tr>))}</tbody>
