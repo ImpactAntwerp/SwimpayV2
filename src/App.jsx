@@ -316,6 +316,10 @@ const APP_CSS=`
 .app-rest{display:none}
 .app-status{flex-direction:row;font-size:12.5px;padding:0}
 .app-naam{max-width:none}
+.app-scrim{align-items:flex-end!important;padding:0!important}
+.app-venster{width:100%!important;border-radius:28px 28px 0 0!important;padding:22px 18px 20px!important}
+.app-venster-knoppen{flex-direction:column-reverse!important}
+.app-venster-knoppen button{width:100%}
 .app-inhoud{min-height:0}
 }`
 const NAV_ICO={
@@ -1115,6 +1119,29 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
   }
   const sessRef=sessId=>`${week}_${loc}_${sessId}`
   const isConf=sessId=>entries.some(e=>e._sessRef===sessRef(sessId))||(conf||[]).includes(sessRef(sessId))
+  // Controlevraag bij aanwezig/afwezig zetten. `aw` bevat alleen wie en welke les; pas bij "… zetten" wordt er
+  // iets bewaard, met de aanwezigheid zoals ze op dat moment is (een collega kan intussen iets gewijzigd hebben).
+  const[aw,setAw]=useState(null)
+  const closeAw=()=>{const x=aw;setAw(null);if(x&&x.el)setTimeout(()=>{try{if(x.el.isConnected)x.el.focus()}catch{}},0)}
+  const doAw=()=>{
+    const x=aw;if(!x)return
+    closeAw()
+    if(x.week!==week||x.loc!==loc)return
+    if(isConf(x.sessId)&&!(unlocked||[]).includes(sessRef(x.sessId))){notify('Niets gewijzigd.','Deze les is intussen bevestigd. Kies Wijzigen om aan te passen.');return}
+    if(x.kind==='afwezig'){
+      onLog('afwezig',`${x.label} → afwezig gemarkeerd`)
+      setMA(x.sessId,x.name,x.role,x.defH,{aanwezig:false})
+    }else{
+      const cur=getAtt(x.sessId,x.name,x.role,x.defH),hasSub=cur.sub&&cur.sub.trim()
+      onLog('aanwezig',`${x.label} → terug aanwezig${hasSub?' (vervanger '+cur.sub+' verwijderd)':''}`)
+      setMA(x.sessId,x.name,x.role,x.defH,{aanwezig:true,sub:'',note:'',hours:x.defH.toString()})
+    }
+  }
+  useEffect(()=>{
+    if(!aw)return
+    const f=e=>{if(e.key==='Escape')closeAw()}
+    window.addEventListener('keydown',f);return()=>window.removeEventListener('keydown',f)
+  },[aw])
   const isUnlocked=sessId=>unlocked.includes(sessRef(sessId))
 
   const confirmSess=(sess)=>{
@@ -1304,23 +1331,15 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
           const known=inames.includes(m.name),subBad=!!(a.sub&&!inames.includes(a.sub.trim()))
           const lockTitle='Deze les is bevestigd. Kies Wijzigen om aan te passen; daarna bevestig je opnieuw.'
           const sessLabel=`${m.name}${m.role!=='lesgever'?' ('+m.role+')':''} – ${sess.dag} ${LL[sess.type]||sess.type} @ ${curLoc.name} (${fmtShort(date)})`
-          const markAbsent=()=>{onLog('afwezig',`${sessLabel} → afwezig gemarkeerd`);setMA(sess.id,m.name,m.role,defH,{aanwezig:false})}
-          const markPresent=()=>{
-            const hasSub=a.sub&&a.sub.trim(),hasNote=a.note&&a.note.trim()
-            if(hasSub||hasNote){
-              const msg=`Vervanging voor ${m.name} verwijderen?`+(hasSub?`\n\nVervanger: ${a.sub}`:'')+(hasNote?`\nNotitie: ${a.note}`:'')+`\n\nDeze data gaat verloren.`
-              if(!window.confirm(msg))return
-            }
-            onLog('aanwezig',`${sessLabel} → terug aanwezig${hasSub?' (vervanger '+a.sub+' verwijderd)':''}`)
-            setMA(sess.id,m.name,m.role,defH,{aanwezig:true,sub:'',note:'',hours:defH.toString()})
-          }
+          const lesTxt=`${LL[sess.type]||sess.type}${m.role!=='lesgever'?' ('+(ROLE_SHORT[m.role]||m.role)+')':''}, ${(sess.dag||'').toLowerCase()} ${/^\d{4}-\d{2}-\d{2}$/.test(date||'')?+date.slice(8)+' '+MNL[+date.slice(5,7)-1].toLowerCase():''}, ${curLoc.name}`.replace(' ,',',')
+          const askAw=(kind,e)=>setAw({kind,week,loc,sessId:sess.id,name:m.name,role:m.role,defH,label:sessLabel,les:lesTxt,el:e&&e.currentTarget})
           return(<div key={i} style={{breakInside:'avoid',borderTop:`1px solid ${C.line}`,padding:'3px 0'}}>
             <div style={{display:'flex',alignItems:'center',gap:8,minHeight:30}}>
               <div title={known?m.name:'Deze naam staat niet in Lesgevers: er worden geen uren voor aangemaakt'} style={{flex:1,minWidth:0,fontSize:14,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}><span style={{fontWeight:600}}>{m.name}</span>{m.role!=='lesgever'&&<span style={{fontSize:12.5}}> {ROLE_SHORT[m.role]||m.role}</span>}{!known&&<span style={{fontSize:12,fontWeight:600,color:'#991b1b'}}> niet in Lesgevers</span>}</div>
               <input type="number" step="0.25" min="0" max="12" aria-label={`Uren ${m.name}`} value={a.hours} disabled={conf} title={conf?lockTitle:(m.defHours?`Persoonlijke standaard: ${defH}u (aanpassen via Planning bewerken)`:'Uren')} onWheel={e=>e.target.blur()} onChange={e=>setMA(sess.id,m.name,m.role,defH,{hours:e.target.value})} onBlur={e=>{const h=parseFloat(e.target.value);if(!isNaN(h)&&h!==defH)onLog('uren_aangepast',`Uren voor ${m.name} aangepast naar ${h}u op ${sess.dag} ${LL[sess.type]||sess.type} @ ${curLoc.name}`)}} style={{...mini,width:42,textAlign:'center',padding:0,background:conf?C.tint:C.white,opacity:conf?0.7:1,cursor:conf?'not-allowed':'auto'}}/>
               <div role="group" aria-label={`Aanwezigheid ${m.name}`} title={conf?lockTitle:''} style={{display:'flex',borderRadius:999,border:`1.5px solid ${C.ink}`,overflow:'hidden',flex:'0 0 auto',opacity:conf?0.7:1}}>
-                <button aria-pressed={present} disabled={conf} onClick={()=>{if(!present)markPresent()}} style={{...seg(present,false),cursor:conf?'not-allowed':'pointer'}}>Aanwezig</button>
-                <button aria-pressed={!present} disabled={conf} onClick={()=>{if(present)markAbsent()}} style={{...seg(!present,true),cursor:conf?'not-allowed':'pointer'}}>Afwezig</button>
+                <button aria-pressed={present} disabled={conf} onClick={e=>{if(!present)askAw('aanwezig',e)}} style={{...seg(present,false),cursor:conf?'not-allowed':'pointer'}}>Aanwezig</button>
+                <button aria-pressed={!present} disabled={conf} onClick={e=>{if(present)askAw('afwezig',e)}} style={{...seg(!present,true),cursor:conf?'not-allowed':'pointer'}}>Afwezig</button>
               </div>
             </div>
             {!present&&<div style={{display:'flex',gap:6,padding:'2px 0 4px'}}>
@@ -1361,6 +1380,22 @@ function Overzicht({sched,inst,entries,att,unlocked,conf,holidays,onSaveHolidays
       <span>{fmtRange(v)}: geen zwemlessen</span>
       <span>Uren ingeven of bevestigen is voor deze dagen niet nodig, maar blijft mogelijk als er toch les was.</span>
     </div>)}
+    {aw&&(()=>{
+      const cur=getAtt(aw.sessId,aw.name,aw.role,aw.defH),af=aw.kind==='afwezig'
+      const hasSub=!af&&cur.sub&&cur.sub.trim(),hasNote=!af&&cur.note&&cur.note.trim()
+      return(<div className="app-scrim" onMouseDown={e=>{if(e.target===e.currentTarget)closeAw()}} style={{position:'fixed',inset:0,background:'rgba(54,48,41,0.55)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:999,padding:16}}>
+        <div className="app-venster" role="dialog" aria-modal="true" aria-labelledby="aw-titel" aria-describedby="aw-tekst" style={{width:430,maxWidth:'100%',boxSizing:'border-box',background:C.white,borderRadius:16,padding:'22px 24px 20px'}}>
+          <h2 id="aw-titel" style={{margin:0,fontSize:20,lineHeight:1.25,fontWeight:600,color:C.deep}}>{aw.name} {af?'afwezig zetten?':'terug aanwezig zetten?'}</h2>
+          <p style={{margin:'4px 0 0',fontSize:14}}>{aw.les}</p>
+          <p id="aw-tekst" style={{margin:'14px 0 0',fontSize:14.5,lineHeight:1.5}}>{af?`${aw.name} krijgt dan geen uren voor deze les.`:`${aw.name} krijgt opnieuw ${fmtH(aw.defH)} uur voor deze les.`}</p>
+          {(hasSub||hasNote)&&<p data-wis="1" style={{margin:'12px 0 0',padding:'10px 14px',borderRadius:12,background:'#fff3e1',fontSize:14,lineHeight:1.45}}>{hasSub?<>Vervanger <b style={{fontWeight:600}}>{cur.sub.trim()}</b>{hasNote?' en de notitie worden gewist.':' wordt gewist.'}</>:'De notitie wordt gewist.'}</p>}
+          <div className="app-venster-knoppen" style={{display:'flex',justifyContent:'flex-end',gap:8,marginTop:18}}>
+            <button autoFocus onClick={closeAw} style={{...S.btnS,height:42,boxSizing:'border-box',padding:'0 18px',fontSize:14.5}}>Niets wijzigen</button>
+            <button onClick={doAw} style={{...S.btnP,height:42,boxSizing:'border-box',padding:'0 20px',fontSize:14.5}}>{af?'Afwezig zetten':'Aanwezig zetten'}</button>
+          </div>
+        </div>
+      </div>)
+    })()}
     {toast&&<div aria-live="polite" data-toast="1" style={{display:'flex',alignItems:'center',gap:10,padding:'6px 8px 6px 16px',borderRadius:16,background:C.aqua,marginBottom:12,fontSize:14}}>
       <IcoCheck size={18}/>
       <span style={{flex:1}}><b style={{fontWeight:600}}>{toast.t}</b> {toast.s}</span>
